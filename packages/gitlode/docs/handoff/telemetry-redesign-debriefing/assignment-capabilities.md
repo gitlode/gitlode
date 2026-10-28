@@ -30,4 +30,18 @@ telemetry.md、telemetry-verification.md、architecture.md、domain-design.md、
 
 ## Result
 
-Pending.
+### Outcome
+
+completed — [能力の前後比較](report-capabilities.md)を作成。CLI と plugin API、主要観測の代替、代替のない削除、初期実装の制限を区別した。
+
+### Verification
+
+固定2点の git show/diff と現行コード・catalog・docs を照合。`npm run format:write` と `npm run format:check` は成功。製品のテストと性能計測は実行していない。全観測項目の厳密な対応表ではない。
+
+### Deviations
+
+none.
+
+### Escalations
+
+削除項目の復活、plugin の local admission、文書の改善方針は2nd分析の問いとして残した。採否は未決定。

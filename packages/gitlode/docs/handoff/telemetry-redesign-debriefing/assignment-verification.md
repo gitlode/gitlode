@@ -30,4 +30,18 @@ telemetry.md、telemetry-verification.md、architecture.md、domain-design.md、
 
 ## Result
 
-Pending.
+### Outcome
+
+completed: [1st 分析レポート](report-verification.md)に検証の前後差分、実行・受入記録の範囲、関連変更の候補、未確認点を整理した。製品コードは変更していない。
+
+### Verification
+
+固定 revision の git show/diff と source/docs の静的確認を実施。変更した文書を oxfmt で整形・check し、git diff --check を確認。製品テスト、build、CI、性能計測は再実行していない。root の format:write/check 成功は Trunk から共有された準備段階の結果。
+
+### Deviations
+
+none. 歴史的候補の Git object がローカルに存在しないことは Trunk の確認結果として明記し、記録された性能値を現在の HEAD の実測に読み替えていない。
+
+### Escalations
+
+2nd 分析で扱う問いとして、凍結 baseline と実行記録の provenance、検証の保守負担、限定性能証拠の解釈、移行用文言の文書整理を提示。採否は未決定。

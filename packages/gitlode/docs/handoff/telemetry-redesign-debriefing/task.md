@@ -22,15 +22,24 @@ OTel 導入で得られた価値・負担、profile の機能変化、変更の�
 
 ## Current State
 
-1st 分析の準備中。比較 revision の存在と開始時 clean worktree を確認済み。
-初期棚卸しでは218ファイルに差分があり、telemetry 以外の変更も含まれる。
-Trunk が3つの Assignment をレビュー・統合し、1st 分析レポートを Human に提示する。
+1st 分析が完了し、[横断レポート](phase1-report.md)を Human レビューに提示する段階。
+3つの Branch session を実際に起動し、Trunk が変更文書と主要根拠を独立確認して squash 統合した。
+製品コード変更、製品テスト再実行、性能測定は行っていない。
+
+| Assignment   | Branch checkpoint                          | Trunk 統合 commit |
+| ------------ | ------------------------------------------ | ----------------- |
+| capabilities | `a6fa15000994e63b69b4fbeb26f35cbd5a864e0f` | `c7c936c`         |
+| architecture | `e1bea8186028dfcb4c909b6da6cf106e1c5b6a96` | `6e4bcfb`         |
+| verification | `b81698ae7758237272f6bf11451167ad9c092742` | `34b90c7`         |
+
+初期計画・Assignment の共通 base は `cf9d877`。Branch の Result と report は継続用の一時資料として Trunk に保持し、最終文書整備後に必要性を見直す。
+派生 branch/worktree は統合確認と clean 状態確認後に3件とも削除済み。共有 base への統合、PR、release は行っていない。
 
 ## Open Items
 
 - 1st 分析結果に基づいて2nd 分析の問いと完了条件を Human と確定する。
-- Branch の成果は独立確認後に受け入れる。報告だけで統合済みとしない。
-- Branch worktree/branch は統合後に削除、未統合成果がある場合は理由を明記して保持する。
+- 旧実行記録の candidate object がローカルにないため、現在の比較後 revision への性能証拠の帰属は未確認。1st 分析には限界を明記済み。
+- 既存の span 集約 follow-up、削除した観測の必要性、plugin のローカル表示、文書の読者別導線を2nd 分析の候補として扱う。採否は未決定。
 
 ## Acceptance
 

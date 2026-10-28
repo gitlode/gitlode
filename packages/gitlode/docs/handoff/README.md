@@ -1,5 +1,12 @@
 # gitlode Handoff Documents
 
+## Telemetry redesign debriefing (2026-10-28)
+
+The post-development debriefing starts with its
+[Task state](telemetry-redesign-debriefing/task.md). It compares fixed before/after revisions and
+separates factual analysis, human review, deeper analysis, and documentation work. This activity
+does not resume the historical migration or its retired measurement campaigns.
+
 ## Current OpenTelemetry task (2026-10-22)
 
 Start with [v0.13.0 convergence](opentelemetry-v013-convergence.md). It supersedes all earlier

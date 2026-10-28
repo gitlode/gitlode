@@ -30,4 +30,18 @@ telemetry.md、telemetry-verification.md、architecture.md、domain-design.md、
 
 ## Result
 
-Pending.
+### Outcome
+
+completed: [構造の1st分析](report-architecture.md)に旧/新の責務比較、現在の構造図、固定 revision と symbol による証拠索引、2nd分析への問いを記録した。
+
+### Verification
+
+固定2点の git show / git diff、関連コード・docs の静的確認。format:write、format:check、git diff --check を実施。製品テスト・性能計測は未実施（文書のみの Assignment）。
+
+### Deviations
+
+none.
+
+### Escalations
+
+OTel 採用とアプリ固有方針（report v2、diagnostics、bounded retention）の価値・必然性の判断は2nd分析へ残した。成果の受入・統合は Trunk が行う。

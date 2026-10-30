@@ -27,4 +27,18 @@ telemetry.md、telemetry-verification.md、architecture.md、domain-design.md、
 
 ## Result
 
-Pending.
+### Outcome
+
+completed — [診断能力の評価](phase2-diagnosis.md)に代表経路と根拠、現行の強み、3つの論点、A/B文書素材を整理した。D1はstream lifetimeの読み方の文書不足、D2は既知のspan文脈・費用関連の消失、D3はcommit読み出し／active traversal費用の未分離。製品修正や詳細設計は行っていない。
+
+### Verification
+
+NEWのoperation owner、recorder、collector、renderer、catalogを静的に照合。`npm run format:write` と `npm run format:check` は成功。製品テスト・性能計測は実施していない。全経路の十分性やrelease合格は主張しない。
+
+### Deviations
+
+none.
+
+### Escalations
+
+D2/D3のfollow-up採否・優先順位はTrunk/Humanへ。D3が実測で診断を妨げる頻度・規模は未確認。D1は今回の文書整備への反映を推奨する。

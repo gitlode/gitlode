@@ -24,4 +24,18 @@ Task、instrumentation-principles.md、既存phase2各report、AGENTS.md、対�
 
 ## Result
 
-Pending.
+### Outcome
+
+completed: [補足レポート](phase2-addendum-maintenance.md)を作成。コードフロー上の認知負荷を3代表経路で評価し、主機能 runtime flow の具体的補足と局所的コード改善の候補2件を提示した。既存 phase2-docs は保持。
+
+### Verification
+
+NEW のコード・tests・docs を静的確認。変更2文書の oxfmt write/check と git diff --check を実施。製品テスト・性能計測・読解実験・製品修正は行っていない。
+
+### Deviations
+
+none. TimingToken 型と span helper 群の詳細は並行 Assignment に委ね、利用側のコードフローと主機能文書を扱った。
+
+### Escalations
+
+projection の try/yield 境界、execution 内 recorder composition の局所整理は C 候補であり未採用。summary elapsed/run span/process elapsed の区別を既存診断文書へ補強する。最終編集範囲と改善候補の採否は Trunk/Human に戻す。

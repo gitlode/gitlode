@@ -24,4 +24,18 @@ Task、instrumentation-principles.md、既存phase2各report、AGENTS.md、対�
 
 ## Result
 
-Pending.
+### Outcome
+
+completed: [追加レビュー](phase2-addendum-helpers.md)でBrand統一、error-policy注入によるlifecycle共有、同期setupの型ガード差、近傍recorderの可読性改善を具体化した。既存レビューを正しさの代表確認として維持し、保守性の結論を補強した。
+
+### Verification
+
+NEWの関連source・契約・テストを静的照合。Brandとopaque stateの小規模tsc実験はexit 0、一時ファイル削除済み。format:write / format:check / diff --checkを実施。製品テスト・性能計測は未実施。
+
+### Deviations
+
+none.
+
+### Escalations
+
+改善候補の採否と実装順序はTrunk/Humanへ。新helper APIの詳細形状・policy共通配置は着手時に確定する。

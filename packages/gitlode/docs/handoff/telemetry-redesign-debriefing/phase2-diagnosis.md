@@ -72,7 +72,7 @@
 - **部分成果:** output byte/fileは完了したI/O効果、successful recordはwrite全体の完了。rotation closeが失敗すれば両者の進捗は一致しない。`file-change-expander` はbuilt factを数えるが、changes-per-commit size histogramは成功したbatchのみ。失敗途中の個数を成功batchの分布に混ぜない。
 - **入力サイズとの関係:** line diff のdurationとinput sizeをoutcomeごとに見て負荷の違いを推測できるが、独立histogramから「最大入力が最も遅かった」と結論できない。size別の詳細診断が必要な場合の追加調査であり、無条件の新属性要求ではない。
 - **pluginのScope:** package単位の識別はplugin実装を調べる入口として使える。同じpackageを複数namespaceで使う場合は設定別の比較にならない。現行のScope方針と一致しており、設定別用途が必要な具体例なしにcardinalityを増やさない。
-- **観測のない領域:** local reportは全CPU・memory・GC・event-loop・disk飽和を測るsystem profilerではない。`gitlode.run` はmain側checkpoint保存やtelemetry flush等を含めず、CLI全体のelapsedと同じ区間ではない。これらが疑われるときは別の証拠が必要。全てを内部telemetryへ追加する提案ではない。
+- **観測のない領域:** local reportは全CPU・memory・GC・event-loop・disk飽和を測るsystem profilerではない。`gitlode.run` はmain側checkpoint保存やtelemetry flush等を含めず、外部で測るCLI process全体の経過時間と同じ区間ではない。表示summaryの`success.elapsedMs`もworker内の別の区間であり、CLI全体の時間ではない。具体的な境界は[補足レポート](phase2-addendum-maintenance.md)を参照する。これらが疑われるときは別の証拠が必要。全てを内部telemetryへ追加する提案ではない。
 - **成功runが主な表示対象:** `G/src/presentation/success-report.ts:renderSuccessReport` と `docs/profiling.md:CLI behavior` により失敗runのprofileは通常表示されない。failed workの観測を内部でfinalizeすることは、利用者がCLIで閲覧できることを意味しない。エラー経路の性能診断には制限があるが、既定のUX変更をここで要求しない。
 - **欠測:** local collector/report はboundedな保持とinvalid dataの扱いを持つ。既知のpartial/unavailable/overflowを確認してから比較する。行がないことと観測ゼロは同義ではない。例えばcommit粒度ではfile expansion/line diffは実行されず、その行がなくても故障とは限らない。
 

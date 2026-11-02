@@ -6,6 +6,7 @@
 理想的な telemetry の完全設計、全経路の無欠陥証明、性能の再受入は行わない。O-N 比較は補助資料であり、評価基準ではない。
 
 詳細は [診断能力](phase2-diagnosis.md)、[通常コードレビュー](phase2-review.md)、[文書導線と素材](phase2-docs.md)を参照する。
+Humanレビュー後の補足は [ソフトウェアとしての保守性](phase2-addendum-maintenance.md) と [型・span helperのコードレビュー](phase2-addendum-helpers.md) にある。既存分析を保持し、文書導線を保守性の一要素として位置づけ直す。
 一般原則は [検討メモ](instrumentation-principles.md)から用い、具体的な評価は NEW のコードと契約で裏付ける。
 
 ## Trunk の統合判断
@@ -33,6 +34,24 @@
 4. `docs/README.md` とhandoff routing: 読者の入口と未完了事項の所在を更新する。過去の受入記録を現在の性能保証へ読み替えない。
 
 詳細な章案、図、英文素材、コード抜粋は [文書分析](phase2-docs.md) にある。文書の丁寧さを保ちつつ、最初から長い別冊や全体の分割再編は行わない。
+
+Humanレビューを受け、`design/architecture.md` の主機能の処理過程も編集範囲に含める。準備・plan作成・refごとのpull型処理・commit単位のbuffering・出力・checkpoint確定・session終了を対応づけ、profileの時間を読むための見取り図を補う。主機能の全面的な文書見直しではなく、観測結果と実際の処理を結ぶための補強である。処理順序の正本はarchitecture、観測境界の正本はtelemetry、読み方はprofilingとし、相互リンクで接続する。
+`git-traversal.md` のcheckpoint説明も、候補作成・出力完了・main側永続化の順序を実装に合わせる。summaryの`success.elapsedMs`、`gitlode.run`、外部で測るCLI processの経過時間は異なる区間であり、同一視しない説明をA/Bへ加える。
+
+## Humanレビュー後の保守性評価
+
+保守性は、依存方向やownerの分離に加え、変更箇所を発見できること、制御フローから成功・失敗・完了の意味を読み取れること、共通処理の修正が適切に波及することを含む。文書の充実だけでコード側の負担を解消したとは評価しない。
+
+追加確認からは、以下を局所的なC候補として残す。重大な現行障害や大規模再設計の必要性を示すものではなく、既存の診断機能改善候補とは別に、関連箇所を変更するときに検討できる。
+
+- **TimingTokenの共通Brandへの整合**: 現行symbol propertyは生成時に書かれるが判定には使われず、no-opはobject identity、完了抑止は内部stateで担う。既存の`Brand<object, "TimingToken">`を使う余地があり、独自brandが必須という根拠は認められない。opaqueな公開型・可変内部state・同一no-op token・時計異常時も一度だけ完了する契約を保つ。
+- **span lifecycleの共通化**: Git/setup helperは`GitAdapterError`をstatus-onlyにする同じpolicyを持ち、foundation helperはすべての例外を記録する。単純置換ではpolicyを失うが、共通lifecycleへerror policyを渡しdomain側を薄いbindingにする余地がある。foundationへGit型の依存を逆流させない。sync setup helperのPromiseLike拒否型の不足も同じ候補で扱う。
+- **完了記録とyield境界の局所整理**: built-in projectionは成功記録後の`yield`が同じ`try`にあり、iteratorへ注入されたthrowもerror記録経路へ入る。現行recorderはtokenの二重完了抑止で保護されるが、その正しさを読むために別層まで追う必要がある。mapping例外とconsumerへの引渡しを局所的に分ける方向を検討する。通常のconsumer側例外すべてがgeneratorへthrowされるという意味ではない。
+- **worker内の計装compositionの整理**: active/no-op選択やplugin有無によるbuilt-in recorder生成の重複により、主機能の組立てと計装方針の両方を追う負担がある。既存owner内の薄い生成関数などを候補とし、新しい汎用recorder層の導入は前提にしない。
+
+近接するrecorderでは`dm/em/sm/km`や`c`という短縮名、複数のcomma宣言も読解負担になる。関連変更時に役割の分かる名前へ整理する小さな候補として扱い、独立した全面rename作業には広げない。
+
+各候補の根拠・保つべき挙動・着手時の検証項目は追加レポートに記録する。全コードの共通化や新たな設計完成を今回の終了条件にしない。
 
 ## C に残す候補と検討順の提案
 

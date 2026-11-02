@@ -30,9 +30,10 @@ O-N 差分は補助資料として利用し、分析の評価基準や最終成�
 ## Current State
 
 1st 分析は Human レビュー済み。[横断レポート](phase1-report.md)と各詳細レポートの事実整理は保持する。
-2nd 分析の [統合中間レポート](phase2-report.md)に対するHumanレビューを受け、保守性・主機能文書・具体的コード指摘を限定追加調査中。元の3分析は保持し、やり直さない。
+2nd 分析の [統合中間レポート](phase2-report.md)に対するHumanレビューを受け、[保守性・主機能文書](phase2-addendum-maintenance.md)と[型・helper](phase2-addendum-helpers.md)の限定追加調査を完了・統合した。元の3分析は保持し、やり直していない。
 [一般的知見と評価軸の検討メモ](instrumentation-principles.md)を短い確認観点として使用し、各論点の根拠・影響・未確認点・次の扱いを説明できたところで調査を区切った。
 確認範囲では重大な実装誤りは確定せず。文書の読み方・導線・現在形の整理と、span文脈保持、commit/traversal費用の切り分け、失敗runのprofile利用というC候補を提示している。採否・優先度は提案段階。
+追加結果を踏まえ、A/Bには主機能のplanning/pull/buffer/main-worker/checkpointと時間範囲の説明、CにはBrand整合・span lifecycle共有・try/yield境界・owner内composition等の局所的保守性改善を加える。文書整備だけでコード側の負担を解消したとは扱わない。
 Human レビュー後に A/B/C 文書整備へ進む。製品修正やfollow-up実装は未着手・未承認。
 3つの Branch session を実際に起動し、Trunk が変更文書と主要根拠を独立確認して squash 統合した。
 製品コード変更、製品テスト再実行、性能測定は行っていない。
@@ -48,9 +49,11 @@ Human レビュー後に A/B/C 文書整備へ進む。製品修正やfollow-up�
 
 2nd 分析の共通 base は `4d18468`。Branch checkpoint は diagnosis=`9c115d647ff566283f17f0b11714e52f1857be35`、review=`d5169e3a369d9e8d7ffad820fe57b9c7b8ee662e`、docs=`561b8073d26132f4437c17381059544712035d26`。Trunk統合は順に `677b983`、`7e5d5bf`、`1d85042`。派生branch/worktreeはclean確認後に3件とも削除済み。
 
+追加調査の共通 base は `bb06933`。maintenance=`a52a0bb00f194cca4ddb53daccc8c8bc8ee39d27` → Trunk `15e78f1`、helpers=`89fc9a7540086cfdc81c79f1c088cac5485ccb79` → Trunk `b9ed1d6`。2つのBranchの文書差分と主要コード根拠をTrunkで独立確認しsquash統合。派生branch/worktreeはclean確認後に削除済み。型の小規模実験のみ実施し、製品テスト・性能測定の証拠にはしない。
+
 ## Open Items
 
-- 追加レビュー結果を統合し、保守性の評価、主機能を含むA/B編集範囲、コード改善のC候補をHumanへ提示する。
+- 追加レビューを反映した保守性の評価、主機能を含むA/B編集範囲、コード改善のC候補についてHumanレビューを受け、正本文書整備へ進む。
 - 旧実行記録の candidate object がローカルにないため、現在の比較後 revision への性能証拠の帰属は未確認。1st 分析には限界を明記済み。
 - 既存の span 集約 follow-up、削除した観測の必要性、plugin のローカル表示は補助資料から得た調査候補であり、評価対象の全体ではない。使命への影響と採否は未決定。
 

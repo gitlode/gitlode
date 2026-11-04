@@ -11,7 +11,8 @@ behavioral detail is useful.
 
 | Area                       | Document                                                         | Owns                                                                                               |
 | -------------------------- | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| Architecture               | [`architecture.md`](architecture.md)                             | System layering, runtime flow, implementation responsibilities, and major trade-offs.              |
+| Architecture               | [`architecture.md`](architecture.md)                             | Product purpose, conceptual processing flow, logical responsibilities, boundaries, and trade-offs. |
+| Execution flow             | [`execution-flow.md`](execution-flow.md)                         | Cross-component run sequence, data transformations, pull-driven control, buffering, and cleanup.   |
 | Domain design              | [`domain-design.md`](domain-design.md)                           | Domain principles, charters, allowed dependencies, source imports, and enforcement guidance.       |
 | Telemetry                  | [`telemetry.md`](telemetry.md)                                   | OpenTelemetry API contracts, signal policy, local collection, lifecycle, and profiling boundaries. |
 | Telemetry verification     | [`telemetry-verification.md`](telemetry-verification.md)         | Migration fixtures, test layers, failure injection, equivalence, and verification evidence.        |
@@ -24,6 +25,11 @@ behavioral detail is useful.
 | Commit traversal internals | [`commit-traversal-internals.md`](commit-traversal-internals.md) | Internal traversal strategies, certificates, fallback behavior, and strategy tests.                |
 
 ## Audience policy
+
+For a first reading, use [architecture](architecture.md) to understand what gitlode does and how
+responsibilities are arranged. Continue to [execution flow](execution-flow.md) when you need to
+follow an actual run, understand how connected stages make progress, or locate the relevant code.
+The overview is intended to stand on its own; the execution document supplies the next level of detail.
 
 Design docs may include more explanation than agent-specific instruction files. They should preserve
 rationale, trade-offs, non-goals, and links to related behavior so human developers can review and

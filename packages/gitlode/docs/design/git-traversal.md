@@ -266,7 +266,7 @@ Write phase (Extraction produces checkpoints; the execution boundary persists th
 
 This prevents state advancement on partial output failures. Output files and state replacement are
 not one transaction: partial output can remain after an extraction failure, and state writing can
-fail after output succeeds. See the [runtime flow](architecture.md#end-to-end-runtime-flow) for the
+fail after output succeeds. See the [execution flow](execution-flow.md) for the
 main/worker responsibilities and the record-consumption loop.
 
 ## Ordering guarantees

@@ -43,7 +43,7 @@ O-N 差分は補助資料として利用し、分析の評価基準や最終成�
 [一般的知見と評価軸の検討メモ](instrumentation-principles.md)を短い確認観点として使用し、各論点の根拠・影響・未確認点・次の扱いを説明できたところで調査を区切った。
 確認範囲では重大な実装誤りは確定せず。文書の読み方・導線・現在形の整理と、span文脈保持、commit/traversal費用の切り分け、失敗runのprofile利用というC候補を提示している。採否・優先度は提案段階。
 追加結果を踏まえ、A/Bには主機能のplanning/pull/buffer/main-worker/checkpointと時間範囲の説明、CにはBrand整合・span lifecycle共有・try/yield境界・owner内composition等の局所的保守性改善を加える。文書整備だけでコード側の負担を解消したとは扱わない。
-主機能の文書整備はHuman受入済み（最終調整`72ffd87`）。[architecture概要](../../design/architecture.md)と[execution-flow詳細](../../design/execution-flow.md)を以後のBの土台とする。現在はtelemetry文書の「主機能と観測の対応」の初稿を作成し、独立照合する段階。目的・代表的なownerと観測・streamと狭いdurationの違い・elapsed区間・記録成功と集約の限界を説明する。製品コードは未変更。将来機能や計測仕様の改善実装は対象外。
+主機能の文書整備はHuman受入済み（最終調整`72ffd87`）。[architecture概要](../../design/architecture.md)と[execution-flow詳細](../../design/execution-flow.md)を以後のBの土台とする。現在はtelemetry文書の[主機能と観測の対応](../../design/telemetry.md#connecting-product-work-to-observations)の初稿を作成・独立照合済みで、Humanとの共同レビューへ提示する段階。目的・代表的なownerと観測・streamと狭いdurationの違い・elapsed区間・記録成功と集約の限界を説明する。製品コードは未変更。将来機能や計測仕様の改善実装は対象外。
 3つの Branch session を実際に起動し、Trunk が変更文書と主要根拠を独立確認して squash 統合した。
 製品コード変更、製品テスト再実行、性能測定は行っていない。
 
@@ -63,6 +63,8 @@ O-N 差分は補助資料として利用し、分析の評価基準や最終成�
 最初のアウトプット草稿は[独立レビュー](assignment-output-runtime-review.md)済み。Branch `d766eb4f75684f8f81296c8497aa5530a896ea82` → Trunk `e5a075f`。必須修正なし、正常系の説明であることを明記する提案を反映。派生branch/worktreeは統合・clean確認後に削除済み。format:write/check、相対リンク先の存在、diffを確認。製品テスト・性能測定・Mermaid実レンダリングは実施していない。Humanによる構成・説明量のレビューはこれから行う。
 
 2文書分割は`93debd7`で保存。[独立レビュー](assignment-output-split-review.md)のBranch `6c8cb4c46b6607d987923d3c42e614d4a7b987fc` → Trunk `4b7c370`。重要内容の欠落なし。Trunkでも詳細本文の保持、5正本文書の相対リンクとanchor、format:write/checkを確認。派生branch/worktreeは統合・clean確認後に削除済み。製品コード変更なし。
+
+計測対応初稿は`694339e`。[独立レビュー](assignment-output-observation-review.md)のBranch `363ab6f3bddebe3c774d4ea1f0c621716cdc0e76` → Trunk `7420dd8`。counter ownerをpipelineへ明示する補正を反映。format:write/check、リンクとanchor、実装・catalogの代表境界を確認。派生branch/worktreeは統合・clean確認後に削除済み。製品テスト・性能測定・Mermaid実レンダリングは未実施。
 
 ## Open Items
 

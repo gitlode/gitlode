@@ -39,7 +39,7 @@ O-N 差分は補助資料として利用し、分析の評価基準や最終成�
 [一般的知見と評価軸の検討メモ](instrumentation-principles.md)を短い確認観点として使用し、各論点の根拠・影響・未確認点・次の扱いを説明できたところで調査を区切った。
 確認範囲では重大な実装誤りは確定せず。文書の読み方・導線・現在形の整理と、span文脈保持、commit/traversal費用の切り分け、失敗runのprofile利用というC候補を提示している。採否・優先度は提案段階。
 追加結果を踏まえ、A/Bには主機能のplanning/pull/buffer/main-worker/checkpointと時間範囲の説明、CにはBrand整合・span lifecycle共有・try/yield境界・owner内composition等の局所的保守性改善を加える。文書整備だけでコード側の負担を解消したとは扱わない。
-2nd分析のHumanレビューは完了。承認された最初の編集単位「主機能の処理過程」の草稿をarchitectureのruntime flowへ作成中。概念的なデータの流れ→データの変化→main/workerの進行→AsyncIterableによる実際の制御→出力とcheckpointの順で説明する。git-traversalのcheckpoint時系列も整合させる。製品コードは未変更。将来機能や計測仕様の改善実装は対象外。
+2nd分析のHumanレビューは完了。承認された最初の編集単位「主機能の処理過程」の草稿を[architectureのruntime flow](../../design/architecture.md#end-to-end-runtime-flow)へ作成した。概念的なデータの流れ→データの変化→main/workerの進行→AsyncIterableによる実際の制御→出力とcheckpointの順で説明する。git-traversalのcheckpoint時系列も整合させた。初稿checkpointは`f998862`。Humanとの共同レビューでは、概念から実行機構へ進む説明順、fact/recordの説明量、図と例の深さを確認する。製品コードは未変更。将来機能や計測仕様の改善実装は対象外。
 3つの Branch session を実際に起動し、Trunk が変更文書と主要根拠を独立確認して squash 統合した。
 製品コード変更、製品テスト再実行、性能測定は行っていない。
 
@@ -56,9 +56,11 @@ O-N 差分は補助資料として利用し、分析の評価基準や最終成�
 
 追加調査の共通 base は `bb06933`。maintenance=`a52a0bb00f194cca4ddb53daccc8c8bc8ee39d27` → Trunk `15e78f1`、helpers=`89fc9a7540086cfdc81c79f1c088cac5485ccb79` → Trunk `b9ed1d6`。2つのBranchの文書差分と主要コード根拠をTrunkで独立確認しsquash統合。派生branch/worktreeはclean確認後に削除済み。型の小規模実験のみ実施し、製品テスト・性能測定の証拠にはしない。
 
+最初のアウトプット草稿は[独立レビュー](assignment-output-runtime-review.md)済み。Branch `d766eb4f75684f8f81296c8497aa5530a896ea82` → Trunk `e5a075f`。必須修正なし、正常系の説明であることを明記する提案を反映。派生branch/worktreeは統合・clean確認後に削除済み。format:write/check、相対リンク先の存在、diffを確認。製品テスト・性能測定・Mermaid実レンダリングは実施していない。Humanによる構成・説明量のレビューはこれから行う。
+
 ## Open Items
 
-- 下記のアウトプット構成案をHumanと具体化し、Bの代表節から共同編集を始める。軽微なリファクタリングは既存候補の具体的差分で適用を判断する。
+- 「主機能の処理過程」初稿のHumanレビューを受け、説明の構成・深さを調整する。計測との対応は次の編集単位。軽微なリファクタリングの適用判断も未着手。
 - 旧実行記録の candidate object がローカルにないため、現在の比較後 revision への性能証拠の帰属は未確認。1st 分析には限界を明記済み。
 - 既存の span 集約 follow-up、削除した観測の必要性、plugin のローカル表示は補助資料から得た調査候補であり、評価対象の全体ではない。使命への影響と採否は未決定。
 

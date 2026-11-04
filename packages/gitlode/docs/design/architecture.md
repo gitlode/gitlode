@@ -228,7 +228,8 @@ flowchart TD
   E --> O["Serialize and write JSONL"]
 ```
 
-At commit granularity, an accepted commit supplies one fact and one record. At file granularity,
+During successful processing at commit granularity, an accepted commit supplies one fact and one
+record. At file granularity,
 the same commit supplies zero or more file-change facts, each paired with that commit's information;
 these become file records rather than an additional stream of commit records. Plugins optionally
 add enrichment to the built-in records. The output sink serializes each record as one JSON line
@@ -259,7 +260,8 @@ it does not travel through fact projection or the JSONL sink.
 
 The main process owns invocation, presentation, and durable state coordination. The worker owns
 repository work and the extraction pipeline. Progress and diagnostics are sent during execution;
-the final result is a separate message.
+the final result is a separate message. The following steps describe a successful run; failure and
+checkpoint boundaries are explained below.
 
 1. **Resolve the invocation on the main side.** Parse arguments and configuration, resolve the
    execution input, and prepare presentation collaborators. Load the prior checkpoint for an

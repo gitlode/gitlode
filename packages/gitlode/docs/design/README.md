@@ -41,12 +41,12 @@ may summarize key guardrails for readability, but they should not become indepen
 ## Telemetry change routes
 
 For changes to product operations or their domain-owned recorders, start with
-[`telemetry.md`](telemetry.md), then use
-[`telemetry-verification.md`](telemetry-verification.md) for owner and recorder evidence and
-[`domain-design.md`](domain-design.md) when placement or imports change. For worker-side collection
-and lifecycle changes, also follow [`architecture.md`](architecture.md). For presentation changes,
-use [`telemetry.md`](telemetry.md) for signal and report contracts and
-[`../profiling.md`](../profiling.md) for the implemented user-visible interpretation.
+[telemetry design](telemetry.md), then use
+[telemetry verification](telemetry-verification.md) for owner and recorder evidence and
+[domain design](domain-design.md) when placement or imports change. For worker-side collection
+and lifecycle changes, also follow [architecture overview](architecture.md). For presentation changes,
+use [telemetry design](telemetry.md) for signal and report contracts and
+[profiling output interpretation](../profiling.md) for the implemented user-visible interpretation.
 
 ## Relationship to user documentation
 

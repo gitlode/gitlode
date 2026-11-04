@@ -12,7 +12,7 @@ projection, and output can progress within the same record-consumption loop. Tel
 is not required to follow this explanation.
 
 This document owns the cross-component execution explanation. Detailed traversal and checkpoint
-policy remain in [Git traversal](git-traversal.md), output fields in [schema](schema.md), and plugin
+policy remain in [Git traversal](git-traversal.md), output fields in [output schema](schema.md), and plugin
 behavior in [plugins](plugins.md). Links to source at the end provide a route from this explanation
 to the implementation.
 

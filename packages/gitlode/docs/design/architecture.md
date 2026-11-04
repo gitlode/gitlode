@@ -130,7 +130,7 @@ flowchart TB
 ```
 
 The diagram shows dependency intent, not source ownership. The normative mapping to domains and
-packages is in [`domain-design.md`](domain-design.md).
+packages is in [domain design](domain-design.md).
 
 ### Application boundary
 
@@ -211,7 +211,7 @@ Infrastructure implements ports and owns technology-specific behavior:
 `GitAdapter` implementations yield repository-native file and blob facts. They do not infer rename
 semantics or own line-diff eligibility. The extraction core owns size and binary guards before invoking the
 `LineDiffCalculator` port. Detailed Git implementation choices are documented in
-[`git-adapters.md`](git-adapters.md).
+[Git adapters](git-adapters.md).
 
 ## Design boundaries and trade-offs
 

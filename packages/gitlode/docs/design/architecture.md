@@ -66,7 +66,7 @@ Several Git properties directly constrain gitlode's guarantees:
 - **Branch refs are mutable.** Extracted data is a snapshot of reachability at extraction time, and
   later force-pushes can invalidate inferred branch attribution.
 
-Within a successful run, extraction deduplicates selected commits across requested refs. At file
+Within a successful run, extraction processes each selected commit once across requested refs. At file
 granularity, each accepted commit can produce multiple file records. This run-wide deduplication
 does not guarantee global deduplication across separate runs; see [Git traversal](git-traversal.md).
 
@@ -241,7 +241,7 @@ see [plugins](plugins.md) for the extension contract.
 Instrumentation follows operation ownership: execution owns the run, product stages own their
 work, and adapters report implementation work without adding telemetry to stable product ports.
 OpenTelemetry API contracts are used directly; high-frequency work uses metrics rather than a
-span per item. The worker owns a run-scoped session and selects no-op or enabled collection.
+span per item. An SDK-free session owner manages each worker run and selects no-op or enabled collection.
 
 SDK composition and collection stay behind the guarded enabled path. Product entrypoints must not
 eagerly load them through barrels or shared chunks. The worker transports an SDK-independent report,

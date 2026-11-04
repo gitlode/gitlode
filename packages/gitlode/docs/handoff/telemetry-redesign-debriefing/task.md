@@ -59,6 +59,8 @@ O-N 差分は補助資料として利用し、分析の評価基準や最終成�
 
 最初のアウトプット草稿は[独立レビュー](assignment-output-runtime-review.md)済み。Branch `d766eb4f75684f8f81296c8497aa5530a896ea82` → Trunk `e5a075f`。必須修正なし、正常系の説明であることを明記する提案を反映。派生branch/worktreeは統合・clean確認後に削除済み。format:write/check、相対リンク先の存在、diffを確認。製品テスト・性能測定・Mermaid実レンダリングは実施していない。Humanによる構成・説明量のレビューはこれから行う。
 
+2?????`93debd7`????[??????](assignment-output-split-review.md)?Branch `6c8cb4c46b6607d987923d3c42e614d4a7b987fc` ? Trunk `4b7c370`???????????Trunk??????????????????????5???????????anchor?format:write/check??????branch/worktree????clean???????????????????
+
 ## Open Items
 
 - 2文書への再編結果をHumanと確認し、概要だけで得られる全体像と詳細への接続を調整する。計測との対応は次の編集単位。軽微なリファクタリングの適用判断も未着手。
@@ -95,7 +97,7 @@ Bの内容構成案（ファイル分割案ではない）:
 - 下流の要求で進むpull型処理と、commit単位でまとめて処理する境界。
 - 出力完了、checkpoint候補と永続化、失敗時に確定しないもの。
 
-構造図のdomain一覧だけでなく、実行順序・データの変化・制御の進み方を説明する。まずarchitectureの既存runtime flowを入口とし、詳細は既存traversal/plugin/schema等の正本に接続する。全Gitアルゴリズムの再解説や主機能文書全体の再設計には広げない。完了の目安は、telemetry文書を読まずに上記の代表的な処理を辿れること。具体的な章配置・図・例は共同編集で調整する。
+構造図のdomain一覧だけでなく、実行順序・データの変化・制御の進み方を説明する。architectureの概念的な処理を入口とし、execution-flowで実際の動きを説明する。詳細な仕様は既存traversal/plugin/schema等の正本に接続する。全Gitアルゴリズムの再解説には広げない。完了の目安は、telemetry文書を読まずに上記の代表的な処理を辿れること。具体的な章配置・図・例は共同編集で調整する。
 
 軽微なリファクタリング候補の暫定評価:
 

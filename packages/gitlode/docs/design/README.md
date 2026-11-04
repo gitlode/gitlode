@@ -40,6 +40,11 @@ may summarize key guardrails for readability, but they should not become indepen
 
 ## Telemetry change routes
 
+To connect product processing with its measurements, read
+[product work and observations](telemetry.md#connecting-product-work-to-observations) after the
+[execution flow](execution-flow.md). It explains the representative recording boundaries and why
+stream lifetimes differ from per-operation durations before introducing the detailed contracts.
+
 For changes to product operations or their domain-owned recorders, start with
 [telemetry design](telemetry.md), then use
 [telemetry verification](telemetry-verification.md) for owner and recorder evidence and

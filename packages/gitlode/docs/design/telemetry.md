@@ -13,7 +13,8 @@ Empirical timing results are workload-specific evidence, not runtime design guar
 ## Purpose and scope
 
 gitlode uses telemetry to diagnose extraction performance and algorithm behavior without changing
-the facts it extracts. OpenTelemetry API contracts are the primary contracts for tracing, metrics,
+the facts it extracts. Its primary audience is gitlode developers deciding where to investigate or
+improve product code. OpenTelemetry API contracts are the primary contracts for tracing, metrics,
 attributes, context, status, and no-op behavior.
 
 gitlode owns only application-specific telemetry behavior:
@@ -28,6 +29,100 @@ gitlode owns only application-specific telemetry behavior:
 This migration does not implement external export. A future external destination may replace local
 collection, but local collection and external export are intentionally not designed for concurrent
 use.
+
+## Connecting product work to observations
+
+Start with the [architecture overview](architecture.md) and [execution flow](execution-flow.md) for
+what the product does and how its stages make progress. This section connects that processing to
+the observations available to developers. It is a reading guide to the contracts below, not a second
+catalog: exact names, attributes, units, and recording rules live in the
+[observation catalog](#observation-catalog-rules).
+
+### Two views of the same work
+
+Spans describe bounded operations and logical stream lifetimes. Counters and histograms describe
+repeated work: how much was done, how long individual attempts took, and how large their inputs or
+results were. These views overlap. They are not separate pieces of a total runtime budget.
+
+```mermaid
+flowchart LR
+  E["Execution and ExtractionPipeline"] -->|bounded operations| B["Run, setup, planning, extraction, close spans"]
+  T["CommitTraversalExtractor and FactProjector streams"] -->|consumption lifetime| S["Traversal and projection spans"]
+  W["Expansion, mapping, plugin callbacks, output writes"] -->|repeated work| M["Counts, duration and size histograms"]
+  G["GitAdapter and LineDiffCalculator implementations"] -->|implementation work| A["Git operations, object access, DAG work and diff measurements"]
+```
+
+The arrows show recording responsibilities, not execution order or a span parent tree. An operation
+owner decides where work starts, succeeds, or fails; its recorder translates those facts into
+cataloged metrics. Stable ports such as `GitAdapter` and `LineDiffCalculator` do not acquire telemetry
+parameters merely to expose implementation measurements.
+
+### Following a run through its observations
+
+| Product work and owner                                   | Representative observations                                                                                 | What the boundary means                                                                                                                                                                   |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Worker composition and execution                         | `gitlode.run`, setup spans, plugin bootstrap/init spans                                                     | Establish the run and preparation context. The root includes application resource disposal, but not main-side checkpoint persistence or telemetry flush/collection.                       |
+| `TraversalPlanner` and `ExtractionPipeline`              | `gitlode.planning`, `gitlode.extract`                                                                       | Planning resolves traversal plans. Extraction covers planning, record consumption, output close, and result construction; it does not persist the checkpoint.                             |
+| `CommitTraversalExtractor` and `FactProjector` streams   | `gitlode.traversal`, `gitlode.projection`; accepted-commit and successful-write counters                    | Stream spans cover consumption lifetimes. Counts distinguish accepted unique commits from successfully written records. File granularity can produce several records per commit.          |
+| `FileChangeExpander`                                     | `gitlode.file_change.expansion.duration`, expanded-fact count and expansion-size histogram                  | One commit's expansion includes change discovery, blob access, guards, and diff work. It completes before that batch is yielded downstream.                                               |
+| `GitAdapter` and `LineDiffCalculator` implementations    | Commit/object/cache/DAG work counters, blob-read and line-diff duration/size histograms                     | Narrower observations explain work inside extraction. Available details depend on the implementation; adapter yield counts are not the same as extraction's unique accepted-commit count. |
+| Built-in mapping and plugin callback owners              | `gitlode.projection.duration`, `gitlode.plugin.projection.duration` and callback-operation count            | Built-in duration covers mapping alone. Plugin duration covers the awaited callback, not upstream waits or subsequent host handling and output.                                           |
+| `ExtractionPipeline` and its `OutputSink` implementation | `gitlode.output.write.duration`, successful-record count, writer byte/file counters, `gitlode.output.close` | Write duration covers the whole sink call, including serialization and any open/rotation close it performs. The final close has a separate span.                                          |
+
+The [accepted observation inventory](#accepted-observation-inventory) explains each area's recording
+ownership in more detail. A metric name in this table denotes an aggregate of repeated observations,
+not a new span for every item. Commit granularity bypasses file expansion and line diff, so their
+absence alone does not indicate a collection failure.
+
+### Why a long stream is not necessarily expensive mapping or traversal
+
+Consider the [pull-driven consumption loop](execution-flow.md#how-consumption-drives-the-pipeline).
+During a successful commit-granularity iteration:
+
+1. `ExtractionPipeline` requests a record from `FactProjector`.
+2. Projection requests an upstream `CommitFact`; traversal performs the work needed to supply it.
+3. Built-in mapping produces a record and completes its mapping-duration measurement.
+4. The pipeline awaits `OutputSink.write`, recording a separate write duration.
+5. The next record request resumes the connected streams, until consumption terminates.
+
+The traversal and projection spans remain open between iterator calls, including while the consumer
+writes output. A slow write can therefore lengthen both stream spans even when mapping itself is
+fast. Upstream waits also contribute to projection's stream lifetime. Explicit context makes the
+traversal and projection spans siblings under extraction; that causal relationship does not make
+their durations exclusive. See [async-iterable semantics](#async-iterable-span-semantics).
+
+To investigate a long projection stream, compare the narrower mapping, plugin callback, and output
+write measurements and their work counts. For file granularity, also consider the expansion batch
+and the blob/diff work inside it. This can distinguish hypotheses such as more work versus slower
+work per operation, but does not prove a cause from one profile. Expansion includes blob and diff
+work, and some adapter I/O overlaps: adding all durations or subtracting narrower totals from a
+stream total does not yield an exclusive cost breakdown.
+
+### Keep the measurement boundaries distinct
+
+Even the top-level elapsed values cover different intervals. On the normal enabled path:
+
+| Value                                    | Measured interval                                                                                           | Examples outside that interval                                                                                     |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `gitlode.run`                            | Root creation near the end of enabled backend initialization through application work and resource disposal | Earlier SDK setup, later flush/collection/report/shutdown, main-side state I/O and presentation                    |
+| Summary `success.elapsedMs`              | The worker's `startMs` through construction of its success payload                                          | Earlier session/composition initialization, subsequent adapter disposal and telemetry finalization, main-side work |
+| Externally measured process elapsed time | The start/end boundary selected by the external measurement                                                 | Depends on that method; it is not defined by the worker summary or root span                                       |
+
+The [worker session contract](#worker-telemetry-session) owns the lifecycle ordering. The
+[execution implementation](../../src/execution/execute-run.ts) owns the summary interval.
+
+Operation success is also local to its owner. A successful mapping remains successful if output
+later fails. A writer can record bytes already written even when rotation close causes the enclosing
+`OutputSink.write` call to fail; the pipeline then records no successful write for that call. These
+observations describe different completed effects, not inconsistent versions of one success count.
+
+Finally, the local report is a summary of observations. Its Scope grouping is instrumentation
+ownership, not execution order or a call tree. Span aggregation does not preserve the association
+between an individual duration and that span's attribute values. Before interpreting totals, check
+the report's partial/unavailable diagnostics; missing data is not automatically zero work. See
+[local collection](#local-collection) for retention and aggregation and the
+[profiling guide](../profiling.md) for the implemented output. These limits matter when deciding
+which questions the profile can answer and which need additional evidence.
 
 ## Behavioral invariants
 
@@ -293,8 +388,8 @@ groups, or ordering metadata.
 
 ## Accepted observation inventory
 
-The following inventory fixes signal selection and ownership. Exact metric identifiers,
-descriptions, attribute sets, and buckets remain to be normalized in the complete catalog.
+The following inventory explains signal selection and ownership. Exact identifiers, descriptions,
+attribute sets, and buckets are maintained in the [observation catalog](#observation-catalog-rules).
 
 ### Execution and extraction
 

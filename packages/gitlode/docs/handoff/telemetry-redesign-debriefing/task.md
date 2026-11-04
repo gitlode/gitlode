@@ -34,6 +34,7 @@ O-N 差分は補助資料として利用し、分析の評価基準や最終成�
 - Humanは主機能の初稿内容を適切と評価し、構成改善として2文書への分割を承認。architectureは目的→概念的処理→構成と責務→設計理由・境界の概要、execution-flowはデータ変換・実行順・pull/buffering・終了と失敗の詳細を担う。概要だけでも全体像を得られるようにし、単なるリンク集にはしない。
 - Humanは2文書構成を維持すると判断。固有componentを指す箇所では`GitAdapter`等の正式な識別子をcode表記し、文書間で対応づけられるようにする。概念・一般名称は機械置換せず、architectureでは重要interfaceと実行主体を中心に扱い、個別backend実装の詳細へ広げない。2文書を点検・反映済み。
 - リンク表示を点検。本文の読書案内は文書名・主題・節名を通常表記、配置一覧や編集先を示す箇所は実ファイル名・path、実装案内はコード識別子をcode表記する使い分けを維持。architecture本文とdesign READMEの読書案内で混在していたファイル名表示を調整。全repositoryの機械的統一は行わない。
+- 2026-11-04 Humanは主機能ドキュメンテーション改善ステップの完了を宣言。次の編集単位として、主機能と計測の対応をBへ説明する作業に進む。A/B/C全体の完成やDへの移行ではない。
 
 ## Current State
 
@@ -42,7 +43,7 @@ O-N 差分は補助資料として利用し、分析の評価基準や最終成�
 [一般的知見と評価軸の検討メモ](instrumentation-principles.md)を短い確認観点として使用し、各論点の根拠・影響・未確認点・次の扱いを説明できたところで調査を区切った。
 確認範囲では重大な実装誤りは確定せず。文書の読み方・導線・現在形の整理と、span文脈保持、commit/traversal費用の切り分け、失敗runのprofile利用というC候補を提示している。採否・優先度は提案段階。
 追加結果を踏まえ、A/Bには主機能のplanning/pull/buffer/main-worker/checkpointと時間範囲の説明、CにはBrand整合・span lifecycle共有・try/yield境界・owner内composition等の局所的保守性改善を加える。文書整備だけでコード側の負担を解消したとは扱わない。
-2nd分析のHumanレビューは完了。「主機能の処理過程」の初稿（`f998862`、レビュー反映`b25a521`）はHumanが内容を適切と評価。構成改善として[architecture概要](../../design/architecture.md)と[execution-flow詳細](../../design/execution-flow.md)へ再編中。概念的な処理を構造説明より先に置き、原則・理由・制約は関連する説明にまとめる。元の実行過程の詳細は保持する。製品コードは未変更。将来機能や計測仕様の改善実装は対象外。
+主機能の文書整備はHuman受入済み（最終調整`72ffd87`）。[architecture概要](../../design/architecture.md)と[execution-flow詳細](../../design/execution-flow.md)を以後のBの土台とする。現在はtelemetry文書の「主機能と観測の対応」の初稿を作成し、独立照合する段階。目的・代表的なownerと観測・streamと狭いdurationの違い・elapsed区間・記録成功と集約の限界を説明する。製品コードは未変更。将来機能や計測仕様の改善実装は対象外。
 3つの Branch session を実際に起動し、Trunk が変更文書と主要根拠を独立確認して squash 統合した。
 製品コード変更、製品テスト再実行、性能測定は行っていない。
 
@@ -61,11 +62,11 @@ O-N 差分は補助資料として利用し、分析の評価基準や最終成�
 
 最初のアウトプット草稿は[独立レビュー](assignment-output-runtime-review.md)済み。Branch `d766eb4f75684f8f81296c8497aa5530a896ea82` → Trunk `e5a075f`。必須修正なし、正常系の説明であることを明記する提案を反映。派生branch/worktreeは統合・clean確認後に削除済み。format:write/check、相対リンク先の存在、diffを確認。製品テスト・性能測定・Mermaid実レンダリングは実施していない。Humanによる構成・説明量のレビューはこれから行う。
 
-2?????`93debd7`????[??????](assignment-output-split-review.md)?Branch `6c8cb4c46b6607d987923d3c42e614d4a7b987fc` ? Trunk `4b7c370`???????????Trunk??????????????????????5???????????anchor?format:write/check??????branch/worktree????clean???????????????????
+2文書分割は`93debd7`で保存。[独立レビュー](assignment-output-split-review.md)のBranch `6c8cb4c46b6607d987923d3c42e614d4a7b987fc` → Trunk `4b7c370`。重要内容の欠落なし。Trunkでも詳細本文の保持、5正本文書の相対リンクとanchor、format:write/checkを確認。派生branch/worktreeは統合・clean確認後に削除済み。製品コード変更なし。
 
 ## Open Items
 
-- 2文書への再編結果をHumanと確認し、概要だけで得られる全体像と詳細への接続を調整する。計測との対応は次の編集単位。軽微なリファクタリングの適用判断も未着手。
+- 「主機能と観測の対応」初稿をHumanと確認し、説明量・順序・例を調整する。以後はBの計装／収集機構と変更例・検証の説明を充実させ、AとCを共同編集する。軽微なリファクタリングの適用判断も未着手。
 - 旧実行記録の candidate object がローカルにないため、現在の比較後 revision への性能証拠の帰属は未確認。1st 分析には限界を明記済み。
 - 既存の span 集約 follow-up、削除した観測の必要性、plugin のローカル表示は補助資料から得た調査候補であり、評価対象の全体ではない。使命への影響と採否は未決定。
 

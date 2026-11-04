@@ -7,7 +7,7 @@ implementation. Start with the [architecture overview](architecture.md) for the 
 conceptual repository-to-JSONL flow, and responsibility boundaries.
 
 Here, the data model comes first, followed by the main/worker sequence and the control that drives
-connected AsyncIterable stages. The conceptual flow is not a batch schedule: upstream work,
+connected `AsyncIterable` stages. The conceptual flow is not a batch schedule: upstream work,
 projection, and output can progress within the same record-consumption loop. Telemetry knowledge
 is not required to follow this explanation.
 
@@ -18,17 +18,17 @@ to the implementation.
 
 ## How the data changes
 
-| Value                     | Meaning in the run                                                                | Next use                                                                    |
-| ------------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| Requested ref             | A user-selected name or object ID that selects a history head                     | Planning resolves its identity and head and chooses an exclusion boundary   |
-| Traversal plan            | A resolved head, ref identity, and optional excluded history boundary             | The extractor asks the Git adapter to walk the selected history             |
-| Raw commit → `CommitFact` | Git commit data becomes the extraction model, including repository context        | Selection and deduplication feed either direct projection or file expansion |
-| `FileChangeFact`          | One changed file, its additions/deletions information, and its owning commit fact | File-granularity projection produces a file record                          |
-| Projected record          | The built-in output shape, optionally enriched by plugins                         | The sink serializes it to JSONL                                             |
-| Candidate checkpoint      | Resolved ref heads that a successful run can return for future extraction         | Main-side execution persists it when configured and eligible                |
+| Value                            | Meaning in the run                                                                 | Next use                                                                    |
+| -------------------------------- | ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| Requested ref                    | A user-selected name or object ID that selects a history head                      | Planning resolves its identity and head and chooses an exclusion boundary   |
+| `TraversalPlan`                  | A resolved head, ref identity, and optional excluded history boundary              | `CommitTraversalExtractor` asks `GitAdapter` to walk the selected history   |
+| Raw commit → `CommitFact`        | Git commit data becomes the extraction model, including repository context         | Selection and deduplication feed either direct projection or file expansion |
+| `FileChangeFact`                 | One changed file, its additions/deletions information, and its owning `CommitFact` | File-granularity projection produces a file record                          |
+| `ProjectedRecord`                | The built-in output shape, optionally enriched by plugins                          | The configured `OutputSink` serializes it to JSONL                          |
+| `ExtractionCheckpoint` candidate | Resolved ref heads that a successful run can return for future extraction          | Main-side execution persists it when configured and eligible                |
 
 Facts are intermediate product values, not serialized output lines. Projection maps them into the
-public output shape. File expansion obtains file/blob changes from the adapter and applies the
+public output shape. `FileChangeExpander` obtains file/blob changes through `GitAdapter` and applies the
 line-diff eligibility rules; a skipped diff does not by itself remove the file record.
 See [output schema](schema.md) for record fields and file-change semantics, and
 [plugins](plugins.md) for enrichment contracts. The checkpoint is a separate result of the run;
@@ -37,7 +37,8 @@ it does not travel through fact projection or the JSONL sink.
 ## Preparing, executing, and completing a run
 
 The main process owns invocation, presentation, and durable state coordination. The worker owns
-repository work and the extraction pipeline. Progress and diagnostics are sent during execution;
+repository work and `ExtractionPipeline`. `executeRun` coordinates the main side, and
+`executeWorkerRunRequest` composes and runs the worker side. Progress and diagnostics are sent during execution;
 the final result is a separate message. The following steps describe a successful run; failure and
 checkpoint boundaries are explained below.
 
@@ -45,19 +46,18 @@ checkpoint boundaries are explained below.
    execution input, and prepare presentation collaborators. Load the prior checkpoint for an
    incremental run when applicable; otherwise pass an empty checkpoint. Worker messages carry
    version-independent values rather than the state file's storage representation.
-2. **Prepare the worker.** Select the Git adapter, validate repository access and prior state,
+2. **Prepare the worker.** Select a `GitAdapter` implementation, validate repository access and prior state,
    resolve repository metadata and range input, and construct extraction and output components.
-   Load and initialize configured plugins before extraction. Their projector decorates the built-in
-   projector.
-3. **Plan the requested history.** Planning considers the requested refs and prior checkpoint,
-   resolves usable heads, and returns the plans before per-plan extraction begins. The pipeline
-   prepares a candidate checkpoint from those resolved heads. Having this candidate does not mean
+   Load and initialize configured plugins before extraction. The resulting `FactProjector` decorates built-in projection.
+3. **Plan the requested history.** `TraversalPlanner` considers the requested refs and prior checkpoint,
+   resolves usable heads, and returns the plans before per-plan extraction begins. `ExtractionPipeline`
+   prepares an `ExtractionCheckpoint` candidate from those resolved heads. Having this candidate does not mean
    output has succeeded or durable state has advanced.
 4. **Consume each plan's records.** For each plan in order, connect traversal, commit selection,
    run-wide deduplication, optional file expansion, and projection. Consume the resulting records
    and await each sink write. These connected operations progress together as described below.
    Date filtering skips old commits and continues traversal because graph order is not time order.
-5. **Complete output and return the worker result.** The pipeline closes the sink and returns
+5. **Complete output and return the worker result.** `ExtractionPipeline` closes its `OutputSink` and returns
    counts and the candidate checkpoint after successful extraction and close. Worker-side execution
    completes resource cleanup and returns its result to the main process.
 6. **Persist and present on the main side.** For a successful worker result, execution saves the
@@ -71,23 +71,23 @@ The rules for range selection, missing refs, exclusions, and checkpoint persiste
 
 The connected stages expose `AsyncIterable` values. An iterable represents a source that can
 produce a next value when asked; constructing the pipeline is not the same as materializing all
-of its values. In `ExtractionPipeline`, the record consumer asks the projector for its next record.
-The projector obtains the needed fact from upstream, which may in turn request commits and Git data.
-Once a record arrives, the pipeline awaits the sink write before requesting another record.
+of its values. In `ExtractionPipeline`, the record consumer asks its `FactProjector` for the next `ProjectedRecord`.
+The `FactProjector` obtains the needed fact from upstream, which may in turn request commits and Git data.
+Once a record arrives, `ExtractionPipeline` awaits `OutputSink.write` before requesting another record.
 
 For example, at commit granularity with no plugins, one pass through the consumer looks like this:
 
 ```mermaid
 sequenceDiagram
-  participant P as Pipeline consumer
-  participant M as Projector
+  participant P as ExtractionPipeline
+  participant M as FactProjector
   participant C as Selected commit stream
-  participant S as JSONL sink
+  participant S as OutputSink
   P->>M: Request next record
   M->>C: Request next accepted commit fact
   Note over C: Walk, filter, and deduplicate as needed
-  C-->>M: Commit fact
-  M-->>P: Projected record
+  C-->>M: CommitFact
+  M-->>P: ProjectedRecord
   P->>S: Write record
   S-->>P: Write completes
   Note over P: Then request the next record
@@ -100,8 +100,8 @@ consumer processes one plan's record stream before moving to the next plan, with
 shared across plans so overlapping history is not emitted again in the same run.
 
 Streaming also does not mean every stage immediately yields each individual item. In the current
-file-granularity path, `FileChangeFactExpander` builds one commit's file-change facts into an array
-before yielding those facts. If an accepted commit changes three files, its file/blob and eligible
+file-granularity path, the `FileChangeExpander` implementation builds one commit's `FileChangeFact`
+values into an array before yielding those facts. If an accepted commit changes three files, its file/blob and eligible
 line-diff work completes before the first of those three facts reaches projection. The consumer
 then projects and writes the records one at a time, requesting the remaining buffered facts before
 the expander proceeds to another commit. A commit with no file changes produces no file records.
@@ -114,12 +114,12 @@ for the buffering and retained-state trade-offs.
 
 ## Output completion and checkpoint safety
 
-The candidate checkpoint is prepared after planning but returned by the pipeline only after
+The `ExtractionCheckpoint` candidate is prepared after planning but returned by `ExtractionPipeline` only after
 successful extraction and sink close. The main process owns persistence, using the state layer's
 atomic replacement. These are distinct moments: preparing an in-memory candidate, completing
 output, and advancing durable state.
 
-The extraction loop attempts sink close in a `finally` block, including when consumption or writing
+The extraction loop attempts `OutputSink.close` in a `finally` block, including when consumption or writing
 fails. A failed worker result does not advance the checkpoint. This does not make output and state
 one transaction: JSONL already written can remain after failure, and state persistence can fail
 after output has completed. Recovery must account for existing output as well as the prior state;

@@ -105,7 +105,7 @@ Connected stages progress as records are requested; they do not each materialize
 After output and worker cleanup succeed, the main process can persist the returned checkpoint.
 
 The detailed [execution flow](execution-flow.md) explains the intermediate values, main/worker
-sequence, AsyncIterable consumption, buffering, and failure boundaries. The next section describes
+sequence, `AsyncIterable` consumption, buffering, and failure boundaries. The next section describes
 which parts of the system own this work.
 
 ## Logical architecture
@@ -148,7 +148,8 @@ structured progress and diagnostics without choosing terminal formatting or exit
 
 ### Execution and composition
 
-Execution owns one run's lifecycle across the main process and worker boundary. It:
+Execution owns one run's lifecycle across the main process and worker boundary. `executeRun`
+coordinates the main side; `executeWorkerRunRequest` composes and runs the worker side. This layer:
 
 - coordinates state loading, worker dispatch, and successful state replacement;
 - constructs concrete repository, line-diff, extraction, output, and plugin components;
@@ -165,15 +166,16 @@ coordination, at the cost of explicit serializable messages and result mappings.
 
 ### Product core
 
-The extraction core owns product policy. It:
+The extraction core owns product policy. `ExtractionPipeline` implements the `ExtractionCoordinator`
+contract and coordinates the stages below. Together, these components:
 
-- plans traversal for requested refs and incremental ranges;
-- traverses and deduplicates commits within a run;
-- applies date and exclusion policies without assuming chronological traversal;
-- expands repository file facts and decides when line diff is applicable;
-- projects canonical facts into records;
-- coordinates the output sink lifecycle; and
-- returns a version-independent candidate checkpoint only after successful output completion.
+- plan traversal for requested refs and incremental ranges through `TraversalPlanner`;
+- extract commit facts through `CommitTraversalExtractor` and deduplicate them within a run;
+- apply date and exclusion policies without assuming chronological traversal;
+- expand commits into file-change facts through `FileChangeExpander`, including line-diff eligibility;
+- project canonical facts into records through `FactProjector`;
+- coordinate the `OutputSink` lifecycle; and
+- return an `ExtractionCheckpoint` candidate only after successful output completion.
 
 For date filtering, old commits are skipped but traversal continues because commit graph order is
 not chronological.
@@ -182,11 +184,11 @@ not chronological.
 
 Ports define the vocabulary exchanged across architecture boundaries:
 
-- canonical commit and file-change facts and their projected records;
-- extraction ranges, checkpoints, requests, results, and stage contracts;
-- Git repository access and typed operational failures;
-- line-based diff calculation;
-- output sinks; and
+- `CommitFact` and `FileChangeFact`, and their corresponding output records represented by `ProjectedRecord`;
+- `ExtractionRange`, `ExtractionCheckpoint`, coordinator requests/results, and extraction stage contracts;
+- `GitAdapter` for repository access and `GitAdapterError` for typed operational failures;
+- `LineDiffCalculator` for line-based diff calculation;
+- `OutputSink` for output; and
 - plugin initialization and projection contracts.
 
 Contracts expose no concrete backend selection, plugin-host machinery, storage-document version,
@@ -206,9 +208,9 @@ Infrastructure implements ports and owns technology-specific behavior:
 - the plugin host resolves modules, checks compatibility, initializes plugins, and decorates
   projection.
 
-Git adapters yield repository-native file and blob facts. They do not infer rename semantics or
-own line-diff eligibility. The extraction core owns size and binary guards before invoking the
-line-diff port. Detailed Git implementation choices are documented in
+`GitAdapter` implementations yield repository-native file and blob facts. They do not infer rename
+semantics or own line-diff eligibility. The extraction core owns size and binary guards before invoking the
+`LineDiffCalculator` port. Detailed Git implementation choices are documented in
 [`git-adapters.md`](git-adapters.md).
 
 ## Design boundaries and trade-offs
@@ -221,7 +223,7 @@ does not provide chronological output order. See [execution flow](execution-flow
 for consumption and buffering, and [Git traversal](git-traversal.md) for traversal guarantees.
 
 Checkpoint persistence remains outside extraction policy and follows successful output completion.
-Worker and extraction contracts carry a version-independent checkpoint rather than a storage
+Worker and extraction contracts carry an `ExtractionCheckpoint` rather than a versioned storage
 document. Output and state are not one transaction: failures can leave output behind, and retries
 can repeat work. The [state lifecycle](git-traversal.md#state-file-lifecycle) owns the persistence
 rules; [execution flow](execution-flow.md#output-completion-and-checkpoint-safety) explains their
@@ -231,7 +233,7 @@ place in the run.
 
 Repository-native facts and built-in records belong to the extraction model. Organization-specific
 meaning attaches through plugins after extraction, rather than entering Git adapters or core
-extraction policy. The plugin host decorates an injected base projector; it neither duplicates
+extraction policy. The plugin host decorates an injected `FactProjector`; it neither duplicates
 base projection nor invokes plugins from Git or output infrastructure. Host-owned initialization
 precedes extraction. This preserves the base output model while allowing optional enrichment;
 see [plugins](plugins.md) for the extension contract.
@@ -241,7 +243,7 @@ see [plugins](plugins.md) for the extension contract.
 Instrumentation follows operation ownership: execution owns the run, product stages own their
 work, and adapters report implementation work without adding telemetry to stable product ports.
 OpenTelemetry API contracts are used directly; high-frequency work uses metrics rather than a
-span per item. An SDK-free session owner manages each worker run and selects no-op or enabled collection.
+span per item. `WorkerTelemetrySession` is the SDK-free session owner for each worker run and selects no-op or enabled collection.
 
 SDK composition and collection stay behind the guarded enabled path. Product entrypoints must not
 eagerly load them through barrels or shared chunks. The worker transports an SDK-independent report,

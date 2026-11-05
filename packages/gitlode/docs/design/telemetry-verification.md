@@ -15,7 +15,8 @@ identity, ownership, hierarchy, counts, attributes, outcomes, report invariants,
 ordering. They do not fix measured wall-clock durations or incidental terminal layout.
 
 Duration assertions use finite nonnegative values and aggregation invariants. Exact duration values
-are permitted only in focused recorder tests with an injected clock.
+are permitted only in focused [domain recorder](telemetry.md#domain-recorders-connect-operations-to-metrics)
+tests with an injected clock.
 
 ## Test layers
 

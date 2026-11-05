@@ -56,7 +56,8 @@ the original thrown value is preserved. Getters do not reopen a finalized sessio
 
 The two requested modes are:
 
-- profiling disabled, using no-op OpenTelemetry behavior and no-op domain recorders; and
+- profiling disabled, using no-op OpenTelemetry behavior and no-op
+  [domain recorders](telemetry.md#domain-recorders-connect-operations-to-metrics); and
 - `--profile` enabled, using gitlode-owned local providers, processor, and reader.
 
 `--profile` selects collection, not a different observation catalog or a detailed span mode. It

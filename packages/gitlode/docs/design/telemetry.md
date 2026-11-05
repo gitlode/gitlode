@@ -25,12 +25,25 @@ For a first reading, follow this sequence. Each document also serves as a direct
 
 ## From product work to a profile
 
-Telemetry observes the extraction path that gitlode already executes. The same product operations
-run with profiling enabled or disabled. Recording happens where an operation's owner knows what work
-started, what completed, and whether it failed.
+Telemetry observes the extraction path that gitlode already executes. Here, product work means
+gitlode's repository reading, fact extraction, projection, and output; a product operation is a
+particular piece of that work, such as writing a record. These are ordinary descriptions, not names
+of additional components. The same operations run with profiling enabled or disabled.
+
+Instrumentation is the code that observes this work. An operation owner is the component whose
+control flow determines when the operation starts, completes, or fails. It uses helpers to manage
+span lifetimes and domain recorders to translate operation-specific measurements into metrics.
+A recorder is a recurring gitlode implementation pattern, explained
+[below](#domain-recorders-connect-operations-to-metrics), rather than an OTel type or one shared class.
 
 OpenTelemetry (OTel) supplies the tracing and metrics API used by that instrumentation and the SDK
 used to collect it. gitlode supplies the product-specific observations and local profile behavior.
+
+As described in the [execution flow](execution-flow.md#preparing-executing-and-completing-a-run),
+repository work runs in a worker thread, while the main thread coordinates the invocation and
+presentation. Telemetry recording and collection happen in the worker; the main thread receives the
+report and renders the profile to stderr. Both sides participate in telemetry: this is an execution
+boundary, not a division between product code and telemetry code.
 
 ```mermaid
 flowchart LR
@@ -40,7 +53,7 @@ flowchart LR
   A --> S["Enabled: worker-owned OTel SDK"]
   S --> C["Local collection and aggregation"]
   C --> R["ProfileReport"]
-  R --> V["Main-side profile presentation"]
+  R --> V["Main thread: profile presentation"]
 ```
 
 The arrows show the observation path, not additional extraction stages. The product still supplies
@@ -50,7 +63,8 @@ metrics are collected during finalization. The worker returns an SDK-independent
 which presentation turns into the profile display. Application resource disposal precedes the end
 of the run span; telemetry collection and shutdown follow it.
 
-Profiling disabled uses no-op API objects and no-op domain recorders. Initialization failure selects
+Profiling disabled uses no-op API objects and no-op domain recorders: callers use the recording
+interfaces, but no measurements are collected. Initialization failure selects
 degraded no-op behavior so extraction can continue. Collection failures can instead leave a partial
 report with diagnostics. These are different states: no report is not the same as a successfully
 collected empty report. The [runtime contract](telemetry-runtime.md) explains their exact behavior.
@@ -65,7 +79,8 @@ manageable, at the cost of losing details needed for some diagnostic questions.
 
 ### Spans describe operation lifetimes
 
-A span represents one bounded operation with a start, an end, attributes, and status. For example,
+A `Tracer` creates spans. A span represents one bounded operation with a start, an end, attributes
+(named values describing the operation), and status. For example,
 `gitlode.extract` describes extraction from planning through output close and result construction.
 An error status describes the observed operation's outcome, not necessarily a new application
 failure introduced by telemetry.
@@ -90,6 +105,23 @@ They can help distinguish a larger workload from more expensive operations. Thei
 overlap, so they cannot simply be added into a runtime budget. Different observations can also
 cover different successful or failed attempts; their recording boundaries must be checked before
 comparing their counts or calculating a per-operation cost.
+
+### Domain recorders connect operations to metrics
+
+Throughout these documents, a domain recorder means an operation-specific object that holds metric
+instruments and exposes recording methods in that operation's vocabulary. Its factory receives a
+`Meter` and creates the needed counters and histograms in advance. For example, the extraction
+pipeline's recorder handles accepted-commit counts and output-write measurements; other owners have
+their own recorder interfaces and factories.
+
+The owner calls those methods at the appropriate points in its control flow. The recorder supplies
+the cataloged instrument names, attributes, units, and timing mechanics. It does not execute the
+product operation, collect the whole run's telemetry, or build `ProfileReport`. No-op implementations
+provide the same operation-specific recording interface when profiling is disabled.
+
+The term names this shared pattern, not a common `Recorder` base type.
+The [ownership design choice](#keep-recording-decisions-with-the-operation-owner)
+explains why application control flow and recording mechanics remain separate.
 
 ### Context carries causal relationships
 

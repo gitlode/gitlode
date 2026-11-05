@@ -27,7 +27,8 @@ flowchart LR
 ```
 
 The arrows show recording responsibilities, not execution order or a span parent tree. An operation
-owner decides where work starts, succeeds, or fails; its recorder translates those facts into
+owner decides where work starts, succeeds, or fails; its
+[domain recorder](telemetry.md#domain-recorders-connect-operations-to-metrics) translates those facts into
 cataloged metrics. Stable ports such as `GitAdapter` and `LineDiffCalculator` do not acquire telemetry
 parameters merely to expose implementation measurements.
 

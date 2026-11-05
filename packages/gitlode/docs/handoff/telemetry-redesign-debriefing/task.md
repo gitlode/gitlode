@@ -72,6 +72,8 @@ B入口初稿は`94f815e`で保存。[独立レビュー](assignment-output-conc
 
 ## Open Items
 
+入口の用語レビューを反映。main/workerはtelemetryと主機能の区分ではなく実行場所の区分と説明。recorderはOTel型や共通基底型ではなくgitlodeの反復する実装パターンとして入口で定義し、後続4文書の初出から参照する。一般語は通常表記、具体的interface/factoryだけcode表記とする。owner・instrumentation・no-op・Tracer・attributesの初出も補足。product work/operationは通常の説明語として例を示し、用語体系を増設しない。小規模な補正のためTrunkで実装照合・リンク・書式検証を担当し、新たなBranchは設けない。Human再確認待ち。
+
 - Bの入口の説明量・順序・設計理由をHumanと共同レビューする。その後instrumentation以降を順に拡充する。配置完了とB全体の完成を区別する。A/Cの共同編集、軽微なリファクタリングの適用判断は後続。
 - 旧実行記録の candidate object がローカルにないため、現在の比較後 revision への性能証拠の帰属は未確認。1st 分析には限界を明記済み。
 - 既存の span 集約 follow-up、削除した観測の必要性、plugin のローカル表示は補助資料から得た調査候補であり、評価対象の全体ではない。使命への影響と採否は未決定。

@@ -6,7 +6,8 @@ The [design overview](telemetry.md), [instrumentation contracts](telemetry-instr
 
 ## Contributor implementation routes
 
-Recorder changes start at the operation owner and observation catalogs. Keep recording calls in the
+[Domain recorder](telemetry.md#domain-recorders-connect-operations-to-metrics) changes start at the
+operation owner and observation catalogs. Keep recording calls in the
 owning control flow; update fake Meter/clock tests and actual owner-path tests under
 [verification](telemetry-verification.md). Collection infrastructure changes start at execution's
 session, SDK and report boundaries with real-provider, fault and transport tests. Internal checks

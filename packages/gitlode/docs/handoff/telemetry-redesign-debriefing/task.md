@@ -47,7 +47,7 @@ Humanは用語補正`ff2a313`を含むtelemetry.mdを現段階で完成と判断
 [一般的知見と評価軸の検討メモ](instrumentation-principles.md)を短い確認観点として使用し、各論点の根拠・影響・未確認点・次の扱いを説明できたところで調査を区切った。
 確認範囲では重大な実装誤りは確定せず。文書の読み方・導線・現在形の整理と、span文脈保持、commit/traversal費用の切り分け、失敗runのprofile利用というC候補を提示している。採否・優先度は提案段階。
 追加結果を踏まえ、A/Bには主機能のplanning/pull/buffer/main-worker/checkpointと時間範囲の説明、CにはBrand整合・span lifecycle共有・try/yield境界・owner内composition等の局所的保守性改善を加える。文書整備だけでコード側の負担を解消したとは扱わない。
-主機能の文書整備はHuman受入済み（最終調整`72ffd87`）。[architecture概要](../../design/architecture.md)と[execution-flow詳細](../../design/execution-flow.md)を以後のBの土台とする。[Bの役割・構成・配置](b-document-design.md)はHuman合意済み。[telemetry入口](../../design/telemetry.md)の目的・全体像・概念・設計理由を執筆し、既存の詳細契約をinstrumentation/runtime/developmentへ移設した。[主機能と観測の対応](../../design/telemetry-instrumentation.md#connecting-product-work-to-observations)の初稿は保持。後続文書の説明拡充は未実施。現在は入口の独立レビューとHumanレビューの段階。製品コード変更なし。
+主機能の文書整備はHuman受入済み（最終調整`72ffd87`）。[architecture概要](../../design/architecture.md)と[execution-flow詳細](../../design/execution-flow.md)をBの土台とする。[Bの役割・構成・配置](b-document-design.md)はHuman合意済み。[telemetry入口](../../design/telemetry.md)は受入済みで、既存の詳細契約はinstrumentation/runtime/developmentへ移設済み。現在の編集対象は[主機能と観測の対応・計装](../../design/telemetry-instrumentation.md)。runtime以降の説明拡充は未実施。製品コード変更なし。
 3つの Branch session を実際に起動し、Trunk が変更文書と主要根拠を独立確認して squash 統合した。
 製品コード変更、製品テスト再実行、性能測定は行っていない。
 
@@ -74,9 +74,11 @@ B入口初稿は`94f815e`で保存。[独立レビュー](assignment-output-conc
 
 ## Open Items
 
+instrumentation初稿`8bf9c0a`の[独立レビュー](assignment-output-instrumentation-review.md)は必須補正なし。任意提案のsink失敗＋時計欠測の例を追加。37リンク/anchorと全体format:write/check、代表実装・catalogを確認済み。Humanによる説明量・構成のレビュー待ち。
+
 入口の用語レビューを反映。main/workerはtelemetryと主機能の区分ではなく実行場所の区分と説明。recorderはOTel型や共通基底型ではなくgitlodeの反復する実装パターンとして入口で定義し、後続4文書の初出から参照する。一般語は通常表記、具体的interface/factoryだけcode表記とする。owner・instrumentation・no-op・Tracer・attributesの初出も補足。product work/operationは通常の説明語として例を示し、用語体系を増設しない。小規模な補正のためTrunkで実装照合・リンク・書式検証を担当し、新たなBranchは設けない。Human再確認待ち。
 
-- Bの入口の説明量・順序・設計理由をHumanと共同レビューする。その後instrumentation以降を順に拡充する。配置完了とB全体の完成を区別する。A/Cの共同編集、軽微なリファクタリングの適用判断は後続。
+- instrumentationの説明量・具体例・参照経路をHumanと共同レビューする。その後runtime以降を順に拡充する。配置完了とB全体の完成を区別する。A/Cの共同編集、軽微なリファクタリングの適用判断は後続。
 - 旧実行記録の candidate object がローカルにないため、現在の比較後 revision への性能証拠の帰属は未確認。1st 分析には限界を明記済み。
 - 既存の span 集約 follow-up、削除した観測の必要性、plugin のローカル表示は補助資料から得た調査候補であり、評価対象の全体ではない。使命への影響と採否は未決定。
 

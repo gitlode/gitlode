@@ -15,4 +15,10 @@ Read-only。派生worktree内で文書差分と代表source/catalogを確認し�
 
 ## Result
 
-レビュー待ち。
+Completed (read-only)。`ff2a313..8bf9c0a`を比較。必須補正なし。
+
+pipeline/recorder/timingの開始・完了・時計欠測、writerのbyte記録とrotation close、expanderのpartial countと成功batch-sizeおよびyield境界を代表source/catalogで確認。初読と詳細参照の経路は妥当。任意提案の「sink失敗かつ時計欠測」の行はTrunkが実装照合して追加した。
+
+Trunkはstate-machine counterの記述を現行metric catalogの範囲へ限定して補正。37リンク/anchor、全体format:write/check、差分を確認。製品コード変更・製品テスト・実測・全経路監査・Mermaid実レンダリングなし。逸脱・escalationなし。Human本文レビュー待ち。
+
+Branchに変更・commitなし。結果はTrunkが本artifactに保存し、派生worktree/branchはclean確認後に削除済み。統合すべきBranch差分なし。

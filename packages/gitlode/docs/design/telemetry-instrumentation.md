@@ -166,12 +166,13 @@ back without reading or calculating a duration itself. The recorder's first comp
 duration sample when the clock readings are usable; a successful completion also increments the
 successful-record counter. The recorder never turns a sink failure into application success.
 
-| Situation                                 | Recording meaning                                                 |
-| ----------------------------------------- | ----------------------------------------------------------------- |
-| Sink call resolves, timing is usable      | A successful duration sample and one successful record            |
-| Sink call rejects, timing is usable       | An error duration sample, with no successful record for this call |
-| Sink call resolves, timing is unavailable | One successful record; no invented zero-duration sample           |
-| The same token is completed again         | No repeated terminal observations                                 |
+| Situation                                 | Recording meaning                                                                                    |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Sink call resolves, timing is usable      | A successful duration sample and one successful record                                               |
+| Sink call rejects, timing is usable       | An error duration sample, with no successful record for this call                                    |
+| Sink call resolves, timing is unavailable | One successful record; no invented zero-duration sample                                              |
+| Sink call rejects, timing is unavailable  | Neither a duration sample nor a successful record for this call; the original error still propagates |
+| The same token is completed again         | No repeated terminal observations                                                                    |
 
 The duration includes all work awaited by that sink call, including serialization, file opening,
 and any rotation close it performs. The concrete writer's byte counter has a different boundary:
@@ -465,8 +466,8 @@ attribute sets, and buckets are maintained in the [observation catalog](#observa
   relationship or require an explicit parent `Context` argument.
 - Expected fallback leaves span status unset and uses a bounded certification result, fallback
   reason, one fallback event, and a counter.
-- Phase-certified state-machine details such as closure phases, certification classifications, and
-  yield-source splits are not exposed as OpenTelemetry observations. They are protected
+- Phase-certified state-machine counters such as closure phases, certification classifications, and
+  yield-source splits are not part of the current metric catalog. They are protected
   by exact synthetic topology and measurement tests rather than being retained as span attributes or
   unstructured profile details. Add them later only through an explicitly reviewed experimental
   catalog slice if operational profiling requires them.

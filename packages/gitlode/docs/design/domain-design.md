@@ -416,7 +416,7 @@ protects a concrete consumer from implementation dependencies.
 - Acts as the application composition boundary for one run. Its telemetry owner, API no-op backend
   and type-only contract remain SDK-free; enabled composition is a guarded lazy same-domain module.
   Collectors/report builders stay behind that module in product execution. This introduces no domain,
-  package or public backend extension. See [telemetry design](telemetry.md#worker-telemetry-session).
+  package or public backend extension. See [telemetry design](telemetry-runtime.md#worker-telemetry-session).
 
 ### 2.22 Allowed domain dependencies
 

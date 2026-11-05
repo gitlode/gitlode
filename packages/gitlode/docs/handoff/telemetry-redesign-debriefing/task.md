@@ -36,7 +36,7 @@ O-N 差分は補助資料として利用し、分析の評価基準や最終成�
 - リンク表示を点検。本文の読書案内は文書名・主題・節名を通常表記、配置一覧や編集先を示す箇所は実ファイル名・path、実装案内はコード識別子をcode表記する使い分けを維持。architecture本文とdesign READMEの読書案内で混在していたファイル名表示を調整。全repositoryの機械的統一は行わない。
 - 2026-11-04 Humanは主機能ドキュメンテーション改善ステップの完了を宣言。次の編集単位として、主機能と計測の対応をBへ説明する作業に進む。A/B/C全体の完成やDへの移行ではない。
 - 2026-11-05 Human方針: Bの本文草稿作成・レビューを先行させず、B全体の役割・必要内容・構成を先に整理し対話する。既存草稿は保持する。現行文書の逐次修正だけで構成を決めない。
-- HumanはBの読書目的と7つの内容構成に合意。初読は順に学べ、再訪時は目的の箇所へ直接入れる構成を重要方針とする。telemetryの基本概念と設計説明はtelemetry文書体系の役割。具体的なファイル配置は次の協議対象。
+- HumanはBの読書目的と7つの内容構成、および6文書の配置案に合意。初読は順に学べ、再訪時は目的の箇所へ直接入れる構成を重要方針とする。telemetryの基本概念と設計説明はtelemetry文書体系の役割。
 
 ## Current State
 
@@ -45,7 +45,7 @@ O-N 差分は補助資料として利用し、分析の評価基準や最終成�
 [一般的知見と評価軸の検討メモ](instrumentation-principles.md)を短い確認観点として使用し、各論点の根拠・影響・未確認点・次の扱いを説明できたところで調査を区切った。
 確認範囲では重大な実装誤りは確定せず。文書の読み方・導線・現在形の整理と、span文脈保持、commit/traversal費用の切り分け、失敗runのprofile利用というC候補を提示している。採否・優先度は提案段階。
 追加結果を踏まえ、A/Bには主機能のplanning/pull/buffer/main-worker/checkpointと時間範囲の説明、CにはBrand整合・span lifecycle共有・try/yield境界・owner内composition等の局所的保守性改善を加える。文書整備だけでコード側の負担を解消したとは扱わない。
-主機能の文書整備はHuman受入済み（最終調整`72ffd87`）。[architecture概要](../../design/architecture.md)と[execution-flow詳細](../../design/execution-flow.md)を以後のBの土台とする。[主機能と観測の対応](../../design/telemetry.md#connecting-product-work-to-observations)の初稿は素材として保持。[Bの役割・7つの内容構成](b-document-design.md)はHuman合意済みで、現在は読む経路と具体的なファイル配置を協議する段階。配置案は未確定。本文の追加編集と製品コード変更は行っていない。
+主機能の文書整備はHuman受入済み（最終調整`72ffd87`）。[architecture概要](../../design/architecture.md)と[execution-flow詳細](../../design/execution-flow.md)を以後のBの土台とする。[Bの役割・構成・配置](b-document-design.md)はHuman合意済み。[telemetry入口](../../design/telemetry.md)の目的・全体像・概念・設計理由を執筆し、既存の詳細契約をinstrumentation/runtime/developmentへ移設した。[主機能と観測の対応](../../design/telemetry-instrumentation.md#connecting-product-work-to-observations)の初稿は保持。後続文書の説明拡充は未実施。現在は入口の独立レビューとHumanレビューの段階。製品コード変更なし。
 3つの Branch session を実際に起動し、Trunk が変更文書と主要根拠を独立確認して squash 統合した。
 製品コード変更、製品テスト再実行、性能測定は行っていない。
 
@@ -70,7 +70,7 @@ O-N 差分は補助資料として利用し、分析の評価基準や最終成�
 
 ## Open Items
 
-- 合意済みのBの役割・内容構成をもとに、文書の配置と正本の分担、初読・直接参照の経路を具体化する。入口の目的・全体像・基本概念／設計の選択を次の本文編集単位とする提案。A/Cの共同編集、軽微なリファクタリングの適用判断は後続。
+- Bの入口の説明量・順序・設計理由をHumanと共同レビューする。その後instrumentation以降を順に拡充する。配置完了とB全体の完成を区別する。A/Cの共同編集、軽微なリファクタリングの適用判断は後続。
 - 旧実行記録の candidate object がローカルにないため、現在の比較後 revision への性能証拠の帰属は未確認。1st 分析には限界を明記済み。
 - 既存の span 集約 follow-up、削除した観測の必要性、plugin のローカル表示は補助資料から得た調査候補であり、評価対象の全体ではない。使命への影響と採否は未決定。
 

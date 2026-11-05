@@ -14,7 +14,10 @@ behavioral detail is useful.
 | Architecture               | [`architecture.md`](architecture.md)                             | Product purpose, conceptual processing flow, logical responsibilities, boundaries, and trade-offs. |
 | Execution flow             | [`execution-flow.md`](execution-flow.md)                         | Cross-component run sequence, data transformations, pull-driven control, buffering, and cleanup.   |
 | Domain design              | [`domain-design.md`](domain-design.md)                           | Domain principles, charters, allowed dependencies, source imports, and enforcement guidance.       |
-| Telemetry                  | [`telemetry.md`](telemetry.md)                                   | OpenTelemetry API contracts, signal policy, local collection, lifecycle, and profiling boundaries. |
+| Telemetry                  | [`telemetry.md`](telemetry.md)                                   | Purpose, overall observation path, basic concepts, and design choices.                             |
+| Telemetry instrumentation  | [`telemetry-instrumentation.md`](telemetry-instrumentation.md)   | Product/observation mapping, recording boundaries, helpers, and catalog policy.                    |
+| Telemetry runtime          | [`telemetry-runtime.md`](telemetry-runtime.md)                   | Session, SDK composition, local collection, report, and failure isolation.                         |
+| Telemetry development      | [`telemetry-development.md`](telemetry-development.md)           | Implementation routes for operation, recorder, and collector changes.                              |
 | Telemetry verification     | [`telemetry-verification.md`](telemetry-verification.md)         | Migration fixtures, test layers, failure injection, equivalence, and verification evidence.        |
 | CLI                        | [`cli.md`](cli.md)                                               | Command shape, options, validation, stderr behavior, exit codes, and CLI implementation notes.     |
 | Configuration              | [`configuration.md`](configuration.md)                           | Versioned configuration shape, path resolution, precedence, and validation pipeline.               |
@@ -38,20 +41,22 @@ maintain changes safely.
 Coding agents should treat these documents as the durable design source. Agent-specific entrypoints
 may summarize key guardrails for readability, but they should not become independent specifications.
 
-## Telemetry change routes
+## Telemetry reading and change routes
 
-To connect product processing with its measurements, read
-[product work and observations](telemetry.md#connecting-product-work-to-observations) after the
-[execution flow](execution-flow.md). It explains the representative recording boundaries and why
-stream lifetimes differ from per-operation durations before introducing the detailed contracts.
+For a first reading, follow [telemetry design](telemetry.md),
+[instrumentation](telemetry-instrumentation.md), [runtime](telemetry-runtime.md),
+[profile interpretation](../profiling.md), [development](telemetry-development.md), and
+[verification](telemetry-verification.md). The design overview introduces the concepts used by the
+later contracts; the [product execution flow](execution-flow.md) supplies their product context.
 
-For changes to product operations or their domain-owned recorders, start with
-[telemetry design](telemetry.md), then use
-[telemetry verification](telemetry-verification.md) for owner and recorder evidence and
-[domain design](domain-design.md) when placement or imports change. For worker-side collection
-and lifecycle changes, also follow [architecture overview](architecture.md). For presentation changes,
-use [telemetry design](telemetry.md) for signal and report contracts and
-[profiling output interpretation](../profiling.md) for the implemented user-visible interpretation.
+For a specific task, enter directly at the relevant document:
+
+- Reading a profile: [profile interpretation](../profiling.md).
+- Relating measurements to product work: [instrumentation](telemetry-instrumentation.md).
+- Maintaining collection, session lifecycle, or reports: [runtime](telemetry-runtime.md).
+- Finding implementation and test routes: [development](telemetry-development.md) and
+  [verification](telemetry-verification.md).
+- Changing domain placement or dependencies: [domain design](domain-design.md).
 
 ## Relationship to user documentation
 

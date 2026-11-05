@@ -40,6 +40,8 @@ O-N 差分は補助資料として利用し、分析の評価基準や最終成�
 
 ## Current State
 
+Humanは用語補正`ff2a313`を含むtelemetry.mdを現段階で完成と判断。後続文書との横断調整の余地は残す。現在の共同編集単位はtelemetry-instrumentation.md。既存の対応表とstream lifetime説明を活かし、初読/参照の経路、commit単位の展開、output writeのowner→recorderの具体例、局所的completionと欠測の意味を補強した。独立レビュー後にHumanレビューへ提示する。runtime以降の本文拡充にはまだ進まない。
+
 1st 分析は Human レビュー済み。[横断レポート](phase1-report.md)と各詳細レポートの事実整理は保持する。
 2nd 分析の [統合中間レポート](phase2-report.md)に対するHumanレビューを受け、[保守性・主機能文書](phase2-addendum-maintenance.md)と[型・helper](phase2-addendum-helpers.md)の限定追加調査を完了・統合した。元の3分析は保持し、やり直していない。
 [一般的知見と評価軸の検討メモ](instrumentation-principles.md)を短い確認観点として使用し、各論点の根拠・影響・未確認点・次の扱いを説明できたところで調査を区切った。

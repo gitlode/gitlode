@@ -4,6 +4,26 @@ This document connects product work to observations and defines recording bounda
 [telemetry concepts and design](telemetry.md); use the [execution flow](execution-flow.md) when you
 need the underlying product control flow. The opening guide precedes the detailed recording contracts.
 
+## Reading this document
+
+For a first reading, follow [product work and observations](#connecting-product-work-to-observations)
+and [one operation's recording boundary](#following-one-operation-through-recording). Together they
+explain where observations come from, which work they include, and what completion means. Then
+continue to the [runtime](telemetry-runtime.md) to see how those observations become a report.
+
+For a specific question, use the references directly:
+
+| Question                                                            | Reference                                                                                    |
+| ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Which signal should represent this work?                            | [Signal selection](#signal-selection)                                                        |
+| How is a callback or stream span ended and classified?              | [Tracing helpers](#tracing-helpers) and [iterator semantics](#async-iterable-span-semantics) |
+| What are the exact observation names, attributes, and units?        | [Catalog rules](#observation-catalog-rules) and the linked YAML catalogs                     |
+| Which component records a particular area of work?                  | [Observation inventory](#accepted-observation-inventory)                                     |
+| How are timing, repeated completion, and missing durations handled? | [Duration measurement](#duration-measurement)                                                |
+
+The reference sections preserve the contracts needed when changing instrumentation. Reading every
+iterator edge case or inventory entry is not required before proceeding to the runtime explanation.
+
 ## Connecting product work to observations
 
 Start with the [architecture overview](architecture.md) and [execution flow](execution-flow.md) for
@@ -74,6 +94,12 @@ work per operation, but does not prove a cause from one profile. Expansion inclu
 work, and some adapter I/O overlaps: adding all durations or subtracting narrower totals from a
 stream total does not yield an exclusive cost breakdown.
 
+For file granularity, one upstream request may trigger the whole expansion of a commit before its
+first `FileChangeFact` reaches projection. Later requests can consume the remaining facts from that
+batch without repeating expansion. The expansion duration therefore belongs to the commit's batch,
+not to each resulting record. Blob reads and line-diff computations happen inside that expansion;
+their narrower measurements explain parts of its work rather than additional sequential stages.
+
 ### Keep the measurement boundaries distinct
 
 Even the top-level elapsed values cover different intervals. On the normal enabled path:
@@ -100,6 +126,83 @@ the report's partial/unavailable diagnostics; missing data is not automatically 
 [profiling guide](../profiling.md) for the implemented output. These limits matter when deciding
 which questions the profile can answer and which need additional evidence.
 
+## Following one operation through recording
+
+An observation has three boundaries worth distinguishing: the product operation being measured,
+the recording calls that describe it, and the later collection that retains its measurements.
+The first two are explained here. Collection and report availability belong to the
+[runtime](telemetry-runtime.md); a recording call does not by itself guarantee that a value will
+appear in the CLI profile.
+
+### Example: writing one output record
+
+`ExtractionPipeline` owns the call to `OutputSink.write`. Its
+[domain recorder](telemetry.md#domain-recorders-connect-operations-to-metrics) exposes
+`startOutputWrite` and `completeOutputWrite`. These methods describe one sink-call attempt, while the
+sink implementation owns serialization and underlying file writes.
+
+On the enabled path, the interaction is:
+
+```mermaid
+sequenceDiagram
+  participant P as ExtractionPipeline
+  participant R as Domain recorder
+  participant S as OutputSink
+  P->>R: startOutputWrite()
+  R-->>P: TimingToken
+  P->>S: write(record)
+  alt Write resolves
+    S-->>P: Completed
+    P->>R: completeOutputWrite(token, granularity, success)
+  else Write rejects
+    S-->>P: Original error
+    P->>R: completeOutputWrite(token, granularity, error)
+    Note over P: Propagate the original error
+  end
+```
+
+`TimingToken` is an opaque handle for that attempt's timing and completion state. The owner passes it
+back without reading or calculating a duration itself. The recorder's first completion records a
+duration sample when the clock readings are usable; a successful completion also increments the
+successful-record counter. The recorder never turns a sink failure into application success.
+
+| Situation                                 | Recording meaning                                                 |
+| ----------------------------------------- | ----------------------------------------------------------------- |
+| Sink call resolves, timing is usable      | A successful duration sample and one successful record            |
+| Sink call rejects, timing is usable       | An error duration sample, with no successful record for this call |
+| Sink call resolves, timing is unavailable | One successful record; no invented zero-duration sample           |
+| The same token is completed again         | No repeated terminal observations                                 |
+
+The duration includes all work awaited by that sink call, including serialization, file opening,
+and any rotation close it performs. The concrete writer's byte counter has a different boundary:
+bytes are recorded after underlying writes succeed. If a later rotation close fails, those completed
+bytes remain evidence even though the enclosing sink call fails. Final `OutputSink.close` is a
+separate operation with its own span.
+
+The [pipeline call site](../../src/extraction/extraction-pipeline.ts) and
+[ExtractionPipelineMetricRecorder](../../src/extraction/telemetry/extraction-pipeline-metric-recorder.ts)
+provide the source for this example. The [duration contract](#duration-measurement) defines the timing
+and completion rules shared by recorders. This example explains existing behavior; the
+[development guide](telemetry-development.md) is the entry for making a change.
+
+### Completion is local to the observed work
+
+A measurement's success describes its own boundary. Built-in mapping can succeed before a plugin
+callback or output write fails. Similarly, an expansion can build some facts before failing, even
+though the whole batch never reaches downstream consumers. Its completed-fact counts and its
+successful-batch size histogram answer different questions.
+
+Stream completion is another kind of boundary: consuming to exhaustion, requesting cancellation,
+handling an injected throw, and failing are distinct outcomes. They cannot all be reduced to a
+single run-success flag. For ordinary reading, the key point is that a stream's span belongs to its
+consumption lifetime. The [iterator contract](#async-iterable-span-semantics) defines the less common
+protocol cases for maintainers of the helper.
+
+Use the catalog's owner, start/end points, outcome set, and zero policy together when interpreting an
+observation. Absence may reflect a path that was not taken, a deliberately omitted zero, unavailable
+timing, or collection loss. The report's diagnostics provide collection evidence, but they do not
+turn every unrecorded operation into a known zero or explain every absent sample.
+
 ## Signal selection
 
 ### Spans
@@ -110,8 +213,8 @@ commands or sessions, DAG traversals, and plugin initialization.
 
 Normal instrumentation must not create application-level leaf spans merely because one commit,
 file, record, blob, diff, or plugin projection was processed. In particular, per-record projection,
-per-output-write, per-blob, per-diff, and per-commit file-change spans are removed rather than
-retained only for local profiling. A cataloged external command may still have one span per actual
+per-output-write, per-blob, per-diff, and per-commit file-change spans are not part of normal
+instrumentation. A cataloged external command may still have one span per actual
 command invocation when command causality and failure information justify that volume; these cases
 must be explicit and covered by volume measurements.
 
@@ -205,7 +308,7 @@ implementation. The gitlode-owned SDK lifecycle and collectors provide the
 
 `instrumentAsyncIterable` measures consumption, not iterator factory creation.
 
-Its target signature is:
+Its signature is:
 
 ```ts
 instrumentAsyncIterable<T>(
@@ -298,7 +401,7 @@ Units use UCUM-compatible values, including:
   `{expansion}` for counts.
 
 Counters are non-negative and additive. Histograms represent distributions. Gauge and
-UpDownCounter instruments are not introduced by this migration.
+UpDownCounter instruments are not used by the current catalog.
 
 Attributes use namespaced keys and bounded enumerations. OIDs, file paths, repository paths, URLs,
 refs, people, email addresses, raw errors, and arbitrary configuration values are forbidden. The
@@ -362,8 +465,8 @@ attribute sets, and buckets are maintained in the [observation catalog](#observa
   relationship or require an explicit parent `Context` argument.
 - Expected fallback leaves span status unset and uses a bounded certification result, fallback
   reason, one fallback event, and a counter.
-- Phase-certified state-machine counters such as closure phases, certification classifications, and
-  yield-source splits are removed without an initial OpenTelemetry replacement. They are protected
+- Phase-certified state-machine details such as closure phases, certification classifications, and
+  yield-source splits are not exposed as OpenTelemetry observations. They are protected
   by exact synthetic topology and measurement tests rather than being retained as span attributes or
   unstructured profile details. Add them later only through an explicitly reviewed experimental
   catalog slice if operational profiling requires them.

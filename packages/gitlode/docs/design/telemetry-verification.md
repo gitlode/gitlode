@@ -3,7 +3,9 @@
 This document defines how the accepted telemetry target is verified during migration. Exact
 repetitive cases and required evidence live in
 [`telemetry-catalog/verification.yaml`](telemetry-catalog/verification.yaml). Observation semantics
-remain canonical in [`telemetry.md`](telemetry.md) and its observation catalogs.
+remain canonical in the [instrumentation contract](telemetry-instrumentation.md) and its
+[observation catalogs](telemetry-instrumentation.md#observation-catalog-rules). Collection and report
+semantics are defined in the [runtime contract](telemetry-runtime.md).
 
 ## Verification goals
 

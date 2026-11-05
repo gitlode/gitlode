@@ -297,7 +297,7 @@ The Git implementation's DAG binding is the explicit exception to placing a reco
 operation's algorithm domain.
 
 The generic `dag` domain does not depend on the gitlode-specific `telemetry` domain. It exposes only
-algorithm-neutral observation hooks for graph-work evidence. The Git implementation owns the OTel
+Git- and OTel-independent observation hooks for graph-work evidence. The Git implementation owns the OTel
 binding that supplies those hooks and records the cataloged `gitlode.dag` observations. This keeps
 the package graph acyclic and prevents gitlode names from entering the generic foundation package.
 

@@ -29,6 +29,9 @@ Telemetry observes the extraction path that gitlode already executes. The same p
 run with profiling enabled or disabled. Recording happens where an operation's owner knows what work
 started, what completed, and whether it failed.
 
+OpenTelemetry (OTel) supplies the tracing and metrics API used by that instrumentation and the SDK
+used to collect it. gitlode supplies the product-specific observations and local profile behavior.
+
 ```mermaid
 flowchart LR
   P["Product operation"] --> I["Owner's instrumentation: helpers and recorders"]
@@ -147,9 +150,10 @@ meaning reviewable when product code changes.
 their own internal work without adding telemetry parameters to those stable ports. Composition
 supplies instrumentation to the implementation that needs it.
 
-The generic DAG algorithm is a further boundary: it exposes algorithm-neutral observation hooks;
-the Git implementation binds those hooks to gitlode's OTel observations. This keeps gitlode-specific
-names and collection policy out of the generic algorithm. The trade-off is that maintainers must
+The generic DAG algorithm is a further boundary: it exposes Git- and OTel-independent observation
+hooks for graph-work evidence; the Git implementation binds those hooks to gitlode's OTel
+observations. This keeps gitlode-specific names and collection policy out of the generic algorithm.
+The trade-off is that maintainers must
 follow both the operation owner and its binding when tracing an observation to its source. The
 [source boundaries](telemetry-runtime.md#source-and-dependency-boundaries) document those locations.
 

@@ -68,6 +68,8 @@ O-N 差分は補助資料として利用し、分析の評価基準や最終成�
 
 計測対応初稿は`694339e`。[独立レビュー](assignment-output-observation-review.md)のBranch `363ab6f3bddebe3c774d4ea1f0c621716cdc0e76` → Trunk `7420dd8`。counter ownerをpipelineへ明示する補正を反映。format:write/check、リンクとanchor、実装・catalogの代表境界を確認。派生branch/worktreeは統合・clean確認後に削除済み。製品テスト・性能測定・Mermaid実レンダリングは未実施。
 
+B入口初稿は`94f815e`で保存。[独立レビュー](assignment-output-concepts-review.md)で重大な不一致なし。verificationの正本案内とDAG hooksの説明精度を補正。既存契約の移設保持、リンク/anchor、format:write/checkを確認。Branchはread-onlyで変更なし。Humanの入口本文レビュー待ち。製品テスト・性能測定は未実施。
+
 ## Open Items
 
 - Bの入口の説明量・順序・設計理由をHumanと共同レビューする。その後instrumentation以降を順に拡充する。配置完了とB全体の完成を区別する。A/Cの共同編集、軽微なリファクタリングの適用判断は後続。

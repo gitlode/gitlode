@@ -76,6 +76,8 @@ B入口初稿は`94f815e`で保存。[独立レビュー](assignment-output-conc
 
 ## Open Items
 
+runtime初稿`e3e7726`は[独立レビュー](assignment-output-telemetry-runtime-review.md)で必須補正なし。代表実装と既存詳細契約の整合、関連39リンク/anchor、全体format:write/checkを確認。現在はHumanのruntime本文レビュー待ち。製品コード変更・テスト再実行・測定はなし。
+
 instrumentation全体の仕上げレビュー: 読書経路へ拡充済みSignal selectionを組み込み、重複した前提案内・局所成功の例・catalog説明を整理。主題中心の短い見出し、現在形の記述、owner/recorderの分担を揃えた。概要・具体例・参照契約として役割が異なる重複は保持。durationとprojection countの記述へ時計欠測条件を補い、plugin自作metricとhost所有metricを区別した。代表source/catalogに照合。Trunkによる文書内の限定補正で、新たな製品変更・計測・独立Branchはなし。Human最終確認待ちであり、runtime段階へは未移行。
 
 2026-11-06 catalog節レビュー: Human承認に基づきmetrics.yamlのmigration 21箇所から旧観測との対応履歴を除去。現行に必要な13件のnotesはrecording.notesまたはmetric直下notesへ移設し、旧名称・開発sliceへの言及2件を現在の意味へ言い換えた。既存removed_observationsは別の現行契約として保持。移設時のYAML構造比較で他の定義に変更なしを確認し、catalog契約テスト25件が通過。文書全体のHumanレビューは継続中。

@@ -4,6 +4,149 @@ This document defines how worker telemetry becomes a local profile: session owne
 report construction, and failure isolation. It builds on [telemetry concepts](telemetry.md) and
 [instrumentation boundaries](telemetry-instrumentation.md).
 
+## Reading this document
+
+For a first reading, follow the [runtime overview](#runtime-overview),
+[run lifecycle](#run-lifecycle), and [aggregation example](#from-observations-to-a-report).
+These explain the path from recording to a usable report before the detailed contracts below.
+Continue with [profile interpretation](../profiling.md) when you are ready to read the output.
+
+| Question                                           | Reference                                                             |
+| -------------------------------------------------- | --------------------------------------------------------------------- |
+| Who owns providers, context, and finalization?     | [Worker telemetry session](#worker-telemetry-session)                 |
+| What changes when profiling is enabled?            | [Local profile mode](#local-profile-mode)                             |
+| What is retained or discarded during collection?   | [Local collection](#local-collection)                                 |
+| What can report consumers rely on?                 | [Profile report and presentation](#profile-report-and-presentation)   |
+| How does telemetry failure affect the run?         | [Failure isolation](#failure-isolation)                               |
+| Where does each part of the implementation belong? | [Source and dependency boundaries](#source-and-dependency-boundaries) |
+
+## Runtime overview
+
+Instrumentation describes product operations through the OTel API. The runtime supplies the objects
+behind that API and turns the resulting observations into the local report. `WorkerTelemetrySession`
+is the entry point for one worker run: it selects enabled or no-op behavior, supplies tracers and
+meters, and finalizes the selected backend. The SDK-dependent implementation lives behind this
+SDK-free owner so a disabled run need not load it.
+
+On the enabled path, a provider creates scoped tracers or meters; a span processor receives completed
+spans; and a metric reader obtains measurements aggregated by the metrics SDK. These are OTel roles.
+gitlode supplies the local processor and reader implementations, its retention policies, and the
+report builder that converts their results into `ProfileReport`.
+
+```mermaid
+flowchart LR
+  subgraph Worker[Worker thread]
+    T[Tracer and spans] -->|span ends| SP[Local span processor]
+    M[Meter and instruments] --> MA[SDK metric aggregation]
+    MA -->|collect at finalization| MR[Local metric reader]
+    SP -->|snapshot| B[Report builder]
+    MR --> B
+    D[Collection and lifecycle diagnostics] --> B
+    B --> R[ProfileReport]
+  end
+  R -->|worker result| P[Main thread presentation]
+```
+
+The two collection paths have different timing. Span aggregation happens as spans end during the
+run; metric collection happens during finalization. Neither path keeps a replayable history of all
+operations. The builder produces plain data that can cross the worker message boundary without
+transporting SDK objects. Main-thread presentation reads this data and formats the profile; it does
+not collect telemetry or reconstruct the original trace.
+
+### Runtime states
+
+The CLI requests profiling enabled or disabled. Initialization determines which runtime is available;
+degraded mode is the result of failed enabled initialization, not a third user-selectable mode.
+
+| State    | Recording and resources                                                                                     | Final result                                                 |
+| -------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| Disabled | API no-op objects and no-op domain recorders; no enabled backend is loaded                                  | No profile report                                            |
+| Enabled  | Worker-owned SDK providers, local collectors, and context propagation                                       | A report with whatever evidence collection can retain        |
+| Degraded | Enabled initialization failed; owned partial acquisitions are cleaned up and API no-op behavior is selected | One sanitized initialization warning, with no profile report |
+
+No-op means recording calls do not collect measurements. Degraded initialization may already have
+loaded SDK code, so it does not carry the disabled path's zero-load claim. Once enabled initialization
+succeeds, later collection failures are handled within finalization and reported as evidence where
+possible; they do not restart initialization in degraded mode.
+
+## Run lifecycle
+
+The main thread coordinates invocation and presentation. Inside the worker, execution creates the
+session before composing instrumented collaborators and runs application work with the root context.
+The context manager propagates active context through asynchronous work; explicit parent contexts
+still determine relationships such as the sibling traversal and projection streams. Context is
+about recording causality, while instrumentation scope identifies the recording source.
+
+Application cleanup and telemetry cleanup have different purposes. Execution first disposes product
+resources, such as the Git adapter. This work remains inside the `gitlode.run` span. Telemetry then
+ends the root, flushes tracing, collects metrics, builds the report, and shuts down its resources.
+Ending the root before taking the snapshot allows its completed duration to enter the report;
+leaving telemetry cleanup outside the root avoids presenting that work as part of the root's
+measured application interval. The [measurement boundaries](telemetry-instrumentation.md#measurement-boundaries)
+also distinguish this interval from summary and process elapsed time.
+
+```mermaid
+sequenceDiagram
+  participant E as Worker execution
+  participant S as WorkerTelemetrySession
+  participant B as Enabled backend
+  participant M as Main thread
+  E->>S: Create session and obtain instruments
+  Note over E: Run application work, then dispose application resources
+  E->>S: finalize(applicationResult)
+  S->>B: Finalize once
+  Note over B: End root, flush tracing, collect metrics, build report
+  Note over B: Shut down telemetry resources and retain available cleanup diagnostics
+  B-->>S: ProfileReport
+  S-->>E: Original application result and report
+  E-->>M: Worker result
+  Note over M: Render profile for a successful, non-quiet run when requested
+```
+
+This diagram shows the normal enabled path. The session returns the same finalization promise for
+repeated calls, preventing double collection and shutdown. Telemetry cleanup is also attempted when
+application work fails; an unexpected rejection is rethrown after cleanup. A report being built does
+not imply that the CLI displays it: the current UI renders profiles only for successful runs.
+
+## From observations to a report
+
+Consider successful output writes recorded by the pipeline's domain recorder. Each contributes to
+the successful-record counter and, when timing is available, to a write-duration histogram. The
+metrics SDK aggregates these measurements by instrument and attribute set. At finalization, the
+local reader collects those aggregates and retains admitted points within its limits. The report
+therefore contains a counter total and a duration distribution, not a row for each write. A success
+with unavailable timing can contribute to the counter without contributing a histogram sample.
+
+Completed spans follow a different path. The local processor groups them by instrumentation scope
+and span name, accumulating calls, duration, errors, and allowed attribute summaries. It does not
+keep the individual span objects. Two spans with different attribute values can therefore share one
+aggregate: the duration total and the summarized attributes survive, but the association between
+each duration and its original attributes does not. Independent attribute summaries also lose joint
+combinations. Presentation cannot reconstruct these relationships.
+
+The report keeps span aggregates, counters, and histograms in separate sections. Its `signalStatus`
+uses those three report categories; it is not a new definition of OTel signal kinds. Diagnostics
+describe collection or delivery issues and identify affected data as precisely as the evidence
+permits. They are distinct from the application's own errors and warnings.
+
+| Report condition               | Meaning for a reader                                                                             |
+| ------------------------------ | ------------------------------------------------------------------------------------------------ |
+| Complete, with no observations | Collection succeeded but retained no observations of that kind; no zero-valued rows are invented |
+| Partial                        | Usable evidence may remain, with diagnostics explaining loss or uncertainty                      |
+| Unavailable                    | No measurements of that kind are retained, and diagnostics establish the loss                    |
+| No report                      | Profiling was disabled or initialization degraded; this is different from any report status      |
+
+A retained zero is a measurement. An unavailable field is not. For example, if some span durations
+are invalid, valid contributions can still supply a total and maximum while the average is
+unavailable because duration coverage differs from call coverage. Consumers must inspect field
+availability and diagnostics rather than treating a numeric storage slot as an observed value.
+
+Retention limits bound the local representation, not every allocation involved in recording. In
+particular, the metric-point limit is applied after SDK collection, so it is not a global bound on
+SDK memory during a run. Overflow marks affected data partial without changing the application
+result. Initialization failure instead yields no report, and shutdown failure need not invalidate
+measurements already collected. The contracts below define these distinctions and their limits.
+
 ## Worker telemetry session
 
 One `WorkerTelemetrySession` owns telemetry for one worker run. The owner and its type-only backend
@@ -64,11 +207,11 @@ The two requested modes are:
 does not resurrect high-frequency spans.
 
 The worker finalizes telemetry on success, typed application failure, and unexpected runtime
-failure. During this migration, presentation retains the current success-only profile UX: a failed
+failure. Presentation uses a success-only profile UX: a failed
 application run does not render a profile even though telemetry resources are still finalized.
 
 Local profiling and a future external destination are mutually exclusive. External export,
-configuration, sampling, exporters, and a destination abstraction are outside this migration. No
+configuration, sampling, exporters, and a destination abstraction are not implemented. No
 extension interface is added merely to reserve that future.
 
 Local tracing uses complete recording suitable for profiling. A future export-only destination may
@@ -90,7 +233,7 @@ Attribute reducers are selected by collection policy:
 Metrics use a local manual reader and are collected once during finalization. Counter and histogram
 datapoints retain their bounded attribute sets. Histograms retain count, sum, optional minimum and
 maximum, and explicit bucket counts, not raw samples. Approximate percentile display is not part of
-the initial profile. Collection passes a 1,000 ms timeout to the OpenTelemetry SDK. This default is
+the current profile. Collection passes a 1,000 ms timeout to the OpenTelemetry SDK. This default is
 long enough for ordinary asynchronous observations while bounding how long a completed run waits on
 a faulty callback; it is an internal lifecycle policy, not a CLI option.
 
@@ -106,6 +249,8 @@ not an application warning or failure.
 
 ## Profile report and presentation
 
+### Report structure
+
 The worker emits the structured-clone-safe, SDK-independent `ProfileReport` defined by
 [`profile-report.yaml`](telemetry-catalog/profile-report.yaml). Its top-level shape is:
 
@@ -119,6 +264,8 @@ interface ProfileReport {
   readonly diagnostics: readonly (ProfileDiagnostic | ProfileDiagnosticSummary)[];
 }
 ```
+
+### Availability and diagnostics
 
 Schema version 2 is the active worker, presentation and tooling contract. Diagnostics carry typed
 targets, signal coverage, effects, extent, attribute selectors, per-kind numeric-field masks,
@@ -152,7 +299,9 @@ prior issue detail is unavailable. It never inspects the thrown payload, retries
 the normal builder. Shutdown still runs once, and available shutdown evidence is incorporated without
 changing the application result.
 
-The report keeps spans, counters, and histograms as separate signals. Metrics are not attached back
+### Retained measurements
+
+The report keeps spans, counters, and histograms as separate report categories. Metrics are not attached back
 to a span-shaped `details` field. Individual trace IDs, span IDs, parent relationships, exceptions,
 messages, and stacks are not retained.
 
@@ -192,6 +341,8 @@ name, nullable scope version, observation name, and metric attributes, with subo
 attributes and diagnostics similarly sorted. Comparison is locale-independent. The collector has
 no knowledge of pipeline display order or particular span names.
 
+### Consumer validation
+
 Formal repository and performance consumers validate the complete active report before extracting
 measurements or declaring it healthy. Validation covers every required measurement and diagnostic
 field, permitted masks and variants, finite values, collection bounds, the reserved-summary shape,
@@ -208,6 +359,8 @@ associations. The validator returns a detached canonical report only when the su
 has the same complete schema; contradictions and malformed input are inconclusive rather than
 repaired into an accepted report.
 
+### Presentation
+
 Presentation owns the declarative
 [`profile-view.yaml`](telemetry-catalog/profile-view.yaml) catalog. All admitted observations are
 grouped by Scope name/version, then by a source-configured number of dot-separated name segments (default: zero, showing full observation names directly under Scope). Remaining segments
@@ -219,7 +372,7 @@ per-observation preferred order exists.
 Span rows show total, calls, average, maximum, errors, and bounded attribute summaries. Counter rows
 show one value per attribute set. Histogram rows show count, sum, average, nullable minimum and
 maximum, unit, and attributes. Explicit bucket counts remain in `ProfileReport` but are not expanded
-by the initial CLI view, and zero rows are never synthesized for absent metrics.
+by the current CLI view, and zero rows are never synthesized for absent metrics.
 
 Duration and byte values use four-significant-digit presentation with unit promotion while the
 report retains `s` and `By`. Nonzero never becomes unqualified zero. Exact padding, terminal wrapping
@@ -283,9 +436,8 @@ from the catalogs also belong to `@gitlode/internal-contracts/telemetry`. Catalo
 immutable; an owner that passes histogram boundaries to an OpenTelemetry API accepting a mutable
 array supplies a detached copy rather than weakening the metadata type.
 
-The legacy `@gitlode/internal-foundation/instrumentation` source and export have been removed.
-Generic OTel helpers belong to `@gitlode/internal-foundation/otel-support`; do not restore the custom
-instrumentation contract or its barrel.
+Generic tracing helpers use the OTel API through `@gitlode/internal-foundation/otel-support`.
+Do not introduce a parallel custom instrumentation contract or barrel.
 
 Operation-specific recorder factories live with their owning domains, for example extraction, Git
 implementation, line-diff implementation, output, and plugin runtime. They pre-create instruments
@@ -304,7 +456,7 @@ the package graph acyclic and prevents gitlode names from entering the generic f
 
 Worker SDK composition remains an internal module group under `execution`, including the telemetry
 session, local span processor, local metric reader, context management, and report builder. This is
-not a separate top-level domain or workspace package during this migration.
+not a separate top-level domain or workspace package.
 
 Presentation consumes only `ProfileReport` and the shared observation identifiers it needs. It does
 not depend on OpenTelemetry SDK types or collection implementations.
@@ -321,23 +473,14 @@ declarations.
 
 ## Deliberate non-goals
 
-- Preserving the custom `Instrumentation`, `InstrumentationSpan`, or `StageProfiler` contracts.
-- Preserving the current profile table or `details` column.
+- Providing a custom tracing API alongside OpenTelemetry.
+- Treating CLI table layout as a stable machine-readable format.
 - Keeping individual spans or raw histogram samples for local profile rendering.
-- Creating a detailed per-item trace mode in this migration.
+- Providing a detailed per-item trace mode.
 - Combining local profiling and external export.
 - Implementing external export, its configuration, or shutdown timeout policy.
 - Adding a general telemetry backend or destination extension point in anticipation of export.
 - Recording sensitive or unbounded values for local diagnosis by default.
-
-## Follow-up: Span aggregation semantics
-
-Current Scope/name aggregation and independent `single`/`distinct`/`min_max` reducers lose
-duration/attribute associations and joint attribute combinations; presentation cannot recover them.
-A future design should preserve OTel measurement meaning while making consumer aggregation needs
-explicit. Distinguish SDK same-key updates within one Span from aggregation across completed Spans.
-Evaluate bounded attribute-set aggregation versus retaining individual observations, including memory
-bounds, privacy, admission and loss reporting. This is a product design follow-up, not a v0.13.0 gate.
 
 ## Where to read next
 

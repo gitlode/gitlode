@@ -210,38 +210,86 @@ turn every unrecorded operation into a known zero or explain every absent sample
 
 ## Signal selection
 
+gitlode builds on OpenTelemetry's concepts and instrumentation guidance. The meanings of spans,
+counters, and histograms come from OTel; gitlode chooses where to apply them and which detail its
+local profile retains. The following sections summarize the relevant OTel concepts before describing
+gitlode's usage and constraints. See the official introductions to
+[traces](https://opentelemetry.io/docs/concepts/signals/traces/) and
+[metrics](https://opentelemetry.io/docs/concepts/signals/metrics/) for broader context.
+
+At the OTel signal level, these choices concern traces and metrics: spans are parts of traces,
+while counters and histograms are metric instruments. Span attributes and events enrich a span;
+they are included here as related recording choices, not additional independent signal kinds.
+
 ### Spans
 
-Use spans for bounded logical operations whose causal structure, duration, status, and child work
-are useful. Normal traces include run and phase boundaries, logical streams, significant Git
-commands or sessions, DAG traversals, and plugin initialization.
+In OTel, a span represents an operation with a start and end, contextual attributes, and status.
+Related spans form a trace, allowing an operation to be understood together with its sub-operations.
+
+gitlode uses spans for run and phase boundaries, logical streams, significant Git commands or
+sessions, DAG traversals, and plugin initialization. These boundaries expose useful operation
+lifetimes and relationships. A stream span measures consumption lifetime, including waits, as
+explained in [stream duration](#understanding-stream-duration).
+
+Creating a leaf span for every high-frequency item would make span creation and processing grow
+with the number of records, blobs, or diffs. gitlode's local profile aggregates completed spans rather
+than retaining individual traces, so that extra activity would not provide a per-item history to
+the reader. Counters and histograms provide the work quantities and duration distributions needed
+for these repeated operations. This is gitlode's cost/detail trade-off, not an OTel prohibition on
+fine-grained spans.
 
 Normal instrumentation must not create application-level leaf spans merely because one commit,
 file, record, blob, diff, or plugin projection was processed. In particular, per-record projection,
 per-output-write, per-blob, per-diff, and per-commit file-change spans are not part of normal
-instrumentation. A cataloged external command may still have one span per actual
-command invocation when command causality and failure information justify that volume; these cases
+instrumentation. A cataloged external command may still have one span per actual command invocation:
+its operation boundary and failure context can justify recording that invocation. These exceptions
 must be explicit and covered by volume measurements.
 
 ### Counters
 
-Use counters for non-negative additive work whose total or rate is meaningful. Every counter has
-one recording owner. Zero is normally not recorded; a catalog entry may explicitly require zero
+In OTel, a synchronous counter records non-negative increments to an additive quantity. It is suited
+to counting occurrences or accumulating amounts of work, rather than tracking a value that rises
+and falls.
+
+gitlode uses counters for quantities such as accepted commits, successfully written records, bytes
+written, and cache hits. Each counter has one recording owner and a defined recording point, so its
+total has a consistent meaning. For example, records successfully written and bytes written describe
+different completed effects, as shown in the [write example](#example-writing-one-output-record).
+
+Avoid counting the same effect again at another layer merely because that layer observes it too.
+Zero is normally not recorded in gitlode; a catalog entry may explicitly require zero
 when distinguishing "applicable with no work" from "not applicable" is diagnostically important.
 
 ### Histograms
 
-Use histograms for high-frequency duration, size, and per-operation count distributions. Raw
-samples are not retained by the local profiler. Explicit bucket boundaries are part of the metric
-catalog.
+In OTel, a histogram instrument records individual values for aggregation into a distribution. It
+supports questions about the spread of measurements, such as operation durations, rather than only
+their accumulated total.
+
+gitlode uses histograms for repeated-operation durations, input sizes, and per-operation quantities:
+for example, output-write duration, line-diff input size, and the number of file changes in a
+successfully expanded commit. Explicit bucket boundaries are part of the metric catalog. The local
+report retains aggregates and bucket counts, not raw samples; the CLI does not expand the buckets
+or display calculated percentiles.
+
+A histogram's sample count counts recorded measurements, which may differ from an operation counter
+when their recording conditions differ or timing is unavailable. Do not treat a missing duration as
+a zero-duration sample. Check the [duration contract](#duration-measurement) and the catalog's
+outcomes before comparing counts or interpreting an average.
 
 ### Span attributes and events
 
-Use attributes for bounded inputs, decisions, strategies, and terminal results that explain one
-operation. Use events for uncommon bounded decisions such as fallback. Sensitive or unbounded
-values must not be recorded by default.
+In OTel, span attributes are named values describing an operation. A span event is a timestamped
+annotation for a meaningful occurrence during that operation. Whether the occurrence's timing
+matters helps distinguish an event from descriptive attributes.
 
-The same value may appear as a final span attribute and a metric only when the two signals answer
+gitlode uses attributes for bounded inputs, decisions, strategies, and terminal results, and events
+for uncommon decisions such as traversal fallback. For example, a fallback reason describes the
+decision, while an event marks its occurrence within the traversal. The catalog specifies the
+allowed values and which attributes the local profile summarizes.
+
+Sensitive or unbounded values must not be recorded by default. The same value may appear as a final
+span attribute and a metric only when the two signals answer
 distinct questions: one operation's explanation and aggregation across operations or runs.
 
 ## Tracing helpers

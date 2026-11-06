@@ -71,7 +71,10 @@ not a new span for every item. File granularity can produce several records per 
 Commit granularity bypasses file expansion and line diff, so their
 absence alone does not indicate a collection failure.
 
-### Why a long stream is not necessarily expensive mapping or traversal
+### Understanding stream duration
+
+A long stream duration does not by itself mean that mapping or traversal is expensive. Stream spans
+include waits between iterator calls as well as the work performed to produce values.
 
 Consider the [pull-driven consumption loop](execution-flow.md#how-consumption-drives-the-pipeline).
 During a successful commit-granularity iteration:

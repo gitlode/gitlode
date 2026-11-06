@@ -8,8 +8,9 @@ need the underlying product control flow. The opening guide precedes the detaile
 
 For a first reading, follow [product work and observations](#connecting-product-work-to-observations)
 and [one operation's recording boundary](#following-one-operation-through-recording). Together they
-explain where observations come from, which work they include, and what completion means. Then
-continue to the [runtime](telemetry-runtime.md) to see how those observations become a report.
+explain where observations come from, which work they include, and what completion means.
+[Signal selection](#signal-selection) then connects OTel concepts to gitlode's recording choices.
+Continue to the [runtime](telemetry-runtime.md) to see how those observations become a report.
 
 For a specific question, use the references directly:
 
@@ -26,10 +27,9 @@ iterator edge case or inventory entry is not required before proceeding to the r
 
 ## Connecting product work to observations
 
-Start with the [architecture overview](architecture.md) and [execution flow](execution-flow.md) for
-what the product does and how its stages make progress. This section connects that processing to
-the observations available to developers. It is a reading guide to the contracts below, not a second
-catalog: exact names, attributes, units, and recording rules live in the
+This section connects the product's processing stages to the observations available to developers.
+The diagram and table summarize responsibilities and boundaries; exact names, attributes, units,
+and recording rules live in the
 [observation catalog](#observation-catalog-rules).
 
 ### Two views of the same work
@@ -104,7 +104,7 @@ batch without repeating expansion. The expansion duration therefore belongs to t
 not to each resulting record. Blob reads and line-diff computations happen inside that expansion;
 their narrower measurements explain parts of its work rather than additional sequential stages.
 
-### Keep the measurement boundaries distinct
+### Measurement boundaries
 
 Even the top-level elapsed values cover different intervals. On the normal enabled path:
 
@@ -116,11 +116,6 @@ Even the top-level elapsed values cover different intervals. On the normal enabl
 
 The [worker session contract](telemetry-runtime.md#worker-telemetry-session) owns the lifecycle ordering. The
 [execution implementation](../../src/execution/execute-run.ts) owns the summary interval.
-
-Operation success is also local to its owner. A successful mapping remains successful if output
-later fails. A writer can record bytes already written even when rotation close causes the enclosing
-`OutputSink.write` call to fail; the pipeline then records no successful write for that call. These
-observations describe different completed effects, not inconsistent versions of one success count.
 
 Finally, the local report is a summary of observations. Its Scope grouping is instrumentation
 ownership, not execution order or a call tree. Span aggregation does not preserve the association
@@ -190,7 +185,7 @@ provide the source for this example. The [duration contract](#duration-measureme
 and completion rules shared by recorders. This example explains existing behavior; the
 [development guide](telemetry-development.md) is the entry for making a change.
 
-### Completion is local to the observed work
+### Operation completion
 
 A measurement's success describes its own boundary. Built-in mapping can succeed before a plugin
 callback or output write fails. Similarly, an expansion can build some facts before failing, even
@@ -431,17 +426,6 @@ The YAML files are design contracts, not runtime configuration. Production code 
 at startup. Implementation metadata is checked against the catalogs during tests; code generation
 is not introduced unless a later concrete need justifies it.
 
-The observation catalog defines the implemented instrumentation contract. Each metric entry
-defines:
-
-- name, instrument kind, description, and unit;
-- instrumentation scope and operation owner;
-- exact recording point and aggregation interval;
-- permitted attributes and values;
-- terminal outcomes and zero-recording policy;
-- local-profile presentation intent; and
-- histogram bucket boundaries where applicable.
-
 Metric names use lowercase dot-separated names of the form
 `gitlode.<domain>.<operation>.<measurement>`. They do not use `_total`, encode units in the name, or
 create dynamic names for adapters, strategies, purposes, or outcomes.
@@ -453,17 +437,17 @@ Units use UCUM-compatible values, including:
 - annotations such as `{commit}`, `{record}`, `{object}`, `{change}`, `{node}`, `{step}`, or
   `{expansion}` for counts.
 
-Counters are non-negative and additive. Histograms represent distributions. Gauge and
-UpDownCounter instruments are not used by the current catalog.
+Gauge and UpDownCounter instruments are not used by the current catalog. The rationale for the
+selected instrument kinds is explained in [signal selection](#signal-selection).
 
 Attributes use namespaced keys and bounded enumerations. OIDs, file paths, repository paths, URLs,
 refs, people, email addresses, raw errors, and arbitrary configuration values are forbidden. The
 maximum theoretical attribute combination count for one metric must not exceed 128.
 
 Shared identifiers and collection policy live in the observation and attribute catalogs. The
-collector does not contain operation-specific knowledge. Domain recorders own when and how values
-are recorded, while presentation applies one generic hierarchy without observation-specific labels,
-groups, or ordering metadata.
+collector does not contain operation-specific knowledge. Operation owners determine when to record;
+domain recorders translate those decisions into measurements. Presentation applies one generic
+hierarchy without observation-specific labels, groups, or ordering metadata.
 
 ## Accepted observation inventory
 
@@ -506,8 +490,7 @@ attribute sets, and buckets are maintained in the [observation catalog](#observa
 ### DAG traversal
 
 - Algorithm internals do not depend on `Span` or other OpenTelemetry API types. An operation-local,
-  SDK-independent DAG measurement accumulates common work and is reported once by the facade,
-  including completed partial work on cancellation or failure.
+  SDK-independent DAG measurement accumulates common work.
 - The facade owns the logical traversal span and reports the operation-local measurement once at
   termination. Common metrics cover completion, processed and stale steps, successor expansions by
   role, yielded and fully collected excluded nodes, fallback selection, and candidates removed by
@@ -549,8 +532,9 @@ attribute sets, and buckets are maintained in the [observation catalog](#observa
   expansion records an error; it does not retroactively rewrite the implementation-owned metric.
 - Built-in projection records pure fact-to-record mapping duration by bounded fact type and
   outcome. It excludes upstream iterator wait, plugin enrichment, downstream consumer wait, and
-  output serialization. The duration histogram's count is the built-in operation count, so there is
-  no duplicate projection-operation counter or per-record span.
+  output serialization. The duration histogram's sample count supplies the operation count when
+  timing is available; attempts with unavailable timing do not contribute a sample. There is no
+  separate projection-operation counter or per-record span.
 - A built-in mapping that returns normally remains successful if later plugin enrichment or output
   fails. Dispatch of a contract-invalid unknown fact is represented by the outer projection span
   error and does not invent an uncataloged fact-type metric series.
@@ -562,10 +546,10 @@ attribute sets, and buckets are maintained in the [observation catalog](#observa
   close or run operation fails, while the pipeline's successful-record counter requires the whole
   sink call to resolve.
 - Output paths, filenames, sequence numbers, and record contents are not metric attributes. The
-  initial catalog does not add a constant output-format attribute while JSONL is the only concrete
+  catalog does not add a constant output-format attribute while JSONL is the only concrete
   format.
 - Final `OutputSink.close()` remains a bounded span. Separate close-duration, rotation-count,
-  file-I/O-duration, and flush-count metrics are not included initially.
+  file-I/O-duration, and flush-count metrics are not in the current catalog.
 
 ### Plugins
 
@@ -594,13 +578,12 @@ attribute sets, and buckets are maintained in the [observation catalog](#observa
 - Plugins may create their own bounded spans and metrics. Host-reserved metric names use the
   `gitlode.plugin.*` namespace.
 - Local profile includes plugin spans with calls, duration, and errors but excludes their arbitrary
-  attributes. Plugin-created metrics are excluded from local profile initially; future external
-  export may still carry them subject to its own policy.
+  attributes and plugin-created metrics. Host-owned plugin projection metrics are included.
 - Instrumentation scope identifies the plugin package that provides instrumentation, not an
   arbitrary workload injected through that package. If a future general-purpose IPC or custom-script
   plugin needs workload-level comparison, introduce and review a separate bounded semantic
   dimension then; do not preemptively encode namespace, script identity, or configuration now.
-- The initial design adds no duplicate plugin-init or bootstrap metrics: their bounded spans already
+- There are no duplicate plugin-init or bootstrap metrics: their bounded spans already
   retain callback duration, results, aggregate counts, and compatibility-warning counts.
 - A plugin return value outside `PluginProjectionResult` is not forced into a cataloged metric
   outcome. Telemetry does not change plugin-runtime contract-validation behavior or create an
@@ -612,9 +595,10 @@ Duration metrics use unit `s` and a monotonic clock. Production timing uses `per
 converts elapsed milliseconds to seconds when recording. `Date.now()` is not used.
 
 The metric catalog defines the exact start, end, and excluded work for every duration observation.
-Once an attempt starts, its terminal duration is recorded once for success or failure using that
-metric's bounded outcome set. Validation that prevents an operation from starting does not create a
-duration observation unless the catalog explicitly defines the skip as an attempted operation.
+Once an attempt starts, its terminal duration is recorded once for success or failure when timing
+is available, using that metric's bounded outcome set. Validation that prevents an operation from
+starting does not create a duration observation unless the catalog explicitly defines the skip as an
+attempted operation.
 
 Domain recorders own opaque timing tokens. Their shared completion result distinguishes terminal
 ownership from duration availability:

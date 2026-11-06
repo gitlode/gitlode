@@ -17,19 +17,15 @@ metrics:
         - projection
         - output writing
       failure_semantics: accepted commits remain recorded if later pipeline work fails
+      notes:
+        - Commit traversal and Git adapter counts are separate from this pipeline-owned observation.
+        - Terminal run and extraction span attributes may intentionally repeat the final count as trace overview data.
     attributes:
       - ref: extraction_granularity
         required: true
     cardinality:
       maximum_attribute_combinations: 2
     zero_policy: omit_datapoint_when_no_commit_is_accepted
-    migration:
-      replaces:
-        - gitlode.extract span-local commits counter
-        - gitlode.run span-local commits counter
-      notes:
-        - CommitFactExtractor and Git adapter counts do not own this pipeline-level observation.
-        - Terminal run and extraction span attributes may intentionally repeat the final count as trace overview data.
 
   - id: output_write_record
     name: gitlode.output.write.record
@@ -44,19 +40,15 @@ metrics:
       before:
         - recordsWritten progress and result updates
       failure_semantics: a rejected write is not recorded
+      notes:
+        - Duration for successful and failed writes is defined separately by output_write_duration.
+        - Terminal run and extraction span attributes may intentionally repeat the final count as trace overview data.
     attributes:
       - ref: extraction_granularity
         required: true
     cardinality:
       maximum_attribute_combinations: 2
     zero_policy: omit_datapoint_when_no_write_succeeds
-    migration:
-      replaces:
-        - gitlode.extract span-local records counter
-        - gitlode.run span-local records counter
-      notes:
-        - Write success and failure duration is defined separately by the output metric slice.
-        - Terminal run and extraction span attributes may intentionally repeat the final count as trace overview data.
 
   - id: git_commit_yielded
     name: gitlode.git.commit.yielded
@@ -69,6 +61,8 @@ metrics:
       value: 1
       point: immediately after commit materialization and parsing succeed and before yielding RawCommit
       failure_semantics: an object response that cannot become a valid RawCommit is not recorded
+      notes:
+        - Git CLI command diagnostics remain spans; they do not own duplicate yield counters.
     attributes:
       - ref: git_adapter
         required: true
@@ -79,14 +73,6 @@ metrics:
     cardinality:
       maximum_attribute_combinations: 16
     zero_policy: omit_datapoint_when_no_commit_is_yielded
-    migration:
-      replaces:
-        - git.walk_commits span-local commits_yielded counter
-      removes_without_replacement:
-        - git.cli.rev_list span-local yielded counter
-        - git.cli.cat_file_batch span-local yielded counter
-      notes:
-        - Git CLI command diagnostics remain spans; they do not own duplicate yield counters.
 
   - id: git_object_read
     name: gitlode.git.object.read
@@ -103,6 +89,7 @@ metrics:
         - A Git CLI commit batch response is recorded before domain commit parsing.
         - An isomorphic-git commit is recorded after git.readCommit resolves successfully.
         - A blob is recorded after its content response is validated and normalized.
+        - The persistent CLI batch span retains a session-local terminal object count without adding this metric twice.
     attributes:
       - ref: git_adapter
         required: true
@@ -113,12 +100,6 @@ metrics:
     cardinality:
       maximum_attribute_combinations: 12
     zero_policy: omit_datapoint_when_no_backend_object_read_succeeds
-    migration:
-      replaces:
-        - git.walk_commits span-local commit_reads counters
-        - git.cli.file_blob_batch span-local objects_read counter as a metric source
-      notes:
-        - The persistent CLI batch span retains a session-local terminal object count without adding this metric twice.
 
   - id: git_object_cache_lookup
     name: gitlode.git.object.cache.lookup
@@ -165,11 +146,8 @@ metrics:
     cardinality:
       maximum_attribute_combinations: 12
     zero_policy: omit_datapoint_when_no_cache_hit_occurs
-    migration:
-      replaces:
-        - git.walk_commits span-local purpose-specific commit_cache_hits counters
-      notes:
-        - Cache misses are derived from lookup count minus hit count; backend failures may prevent misses from matching successful reads.
+    notes:
+      - Cache misses are derived from lookup count minus hit count; backend failures may prevent misses from matching successful reads.
 
   - id: git_file_change_yielded
     name: gitlode.git.file_change.yielded
@@ -190,11 +168,8 @@ metrics:
     cardinality:
       maximum_attribute_combinations: 6
     zero_policy: omit_datapoint_when_no_file_change_is_yielded
-    migration:
-      replaces:
-        - git.file_blob_changes span-local yielded and status counters
-      notes:
-        - Paths, OIDs, and file modes are not recorded.
+    notes:
+      - Paths, OIDs, and file modes are not recorded.
 
   - id: git_blob_read_duration
     name: gitlode.git.blob.read.duration
@@ -237,9 +212,6 @@ metrics:
       - 2.5
       - 5
     zero_policy: record_zero_duration_if_reported_by_monotonic_clock
-    migration:
-      replaces:
-        - git.blob_read per-operation span duration
 
   - id: git_blob_read_size
     name: gitlode.git.blob.read.size
@@ -270,9 +242,6 @@ metrics:
       - 4194304
       - 16777216
     zero_policy: record_empty_blob_as_size_zero
-    migration:
-      replaces:
-        - git.blob_read per-operation span size detail
 
   - id: git_blob_read_byte
     name: gitlode.git.blob.read.byte
@@ -285,19 +254,15 @@ metrics:
       point: after a blob content response is validated and normalized successfully
       value: normalized content byte length
       failure_semantics: failed reads are not recorded
+      notes:
+        - The blob-size histogram intentionally repeats the total as its sum while preserving the per-read distribution.
+        - The persistent CLI batch span retains a session-local terminal byte count without adding this metric twice.
     attributes:
       - ref: git_adapter
         required: true
     cardinality:
       maximum_attribute_combinations: 2
     zero_policy: omit_add_for_empty_blob
-    migration:
-      replaces:
-        - git.file_blob_changes span-local blob_bytes counter
-        - git.cli.file_blob_batch span-local blob_bytes counter as a metric source
-      notes:
-        - The blob-size histogram intentionally repeats the total as its sum while preserving the per-read distribution.
-        - The persistent CLI batch span retains a session-local terminal byte count without adding this metric twice.
 
   - id: dag_operation_completion
     name: gitlode.dag.operation.completion
@@ -360,9 +325,6 @@ metrics:
     cardinality:
       maximum_attribute_combinations: 8
     zero_policy: omit_datapoint_when_no_step_is_processed
-    migration:
-      replaces:
-        - dag span-local traversal_steps counter
 
   - id: dag_step_stale
     name: gitlode.dag.step.stale
@@ -391,9 +353,6 @@ metrics:
     cardinality:
       maximum_attribute_combinations: 8
     zero_policy: omit_datapoint_when_no_stale_step_is_processed
-    migration:
-      replaces:
-        - dag span-local stale_steps counter
 
   - id: dag_successor_expansion
     name: gitlode.dag.successor.expansion
@@ -422,13 +381,8 @@ metrics:
     cardinality:
       maximum_attribute_combinations: 14
     zero_policy: omit_datapoint_when_no_successor_expansion_occurs
-    migration:
-      replaces:
-        - dag span-local successor_expansions counter
-        - dag span-local main_expansions counter
-        - dag span-local exclude_expansions counter
-      notes:
-        - Total expansions are derived by summing role datapoints.
+    notes:
+      - Total expansions are derived by summing role datapoints.
 
   - id: dag_node_yielded
     name: gitlode.dag.node.yielded
@@ -458,9 +412,6 @@ metrics:
     cardinality:
       maximum_attribute_combinations: 7
     zero_policy: omit_datapoint_when_no_result_node_is_yielded
-    migration:
-      replaces:
-        - dag span-local yielded_nodes counter
 
   - id: dag_node_excluded
     name: gitlode.dag.node.excluded
@@ -489,11 +440,8 @@ metrics:
     cardinality:
       maximum_attribute_combinations: 6
     zero_policy: omit_when_no_full_exclude_collection_work_occurs
-    migration:
-      replaces:
-        - dag span-local excluded_nodes counter
-      notes:
-        - Absence after successful certification means the collection was not performed, not that its size was zero.
+    notes:
+      - Absence after successful certification means the collection was not performed, not that its size was zero.
 
   - id: dag_fallback
     name: gitlode.dag.fallback
@@ -538,9 +486,6 @@ metrics:
     cardinality:
       maximum_attribute_combinations: 4
     zero_policy: omit_datapoint_when_fallback_removes_no_candidate
-    migration:
-      replaces:
-        - dag span-local fallback_removed counter
 
   - id: file_change_expansion_duration
     name: gitlode.file_change.expansion.duration
@@ -586,9 +531,6 @@ metrics:
       - 2.5
       - 5
     zero_policy: record_zero_duration_if_reported_by_monotonic_clock
-    migration:
-      replaces:
-        - gitlode.file_change_expansion per-commit span duration
 
   - id: file_change_expanded
     name: gitlode.file_change.expanded
@@ -611,9 +553,6 @@ metrics:
     cardinality:
       maximum_attribute_combinations: 3
     zero_policy: omit_datapoint_when_no_file_change_fact_is_built
-    migration:
-      replaces:
-        - gitlode.file_change_expansion span-local changes counter
 
   - id: file_change_expansion_size
     name: gitlode.file_change.expansion.size
@@ -659,19 +598,14 @@ metrics:
         - size
         - binary
       failure_semantics: exactly one reason is recorded for each skipped diff
+      notes:
+        - Terminal run and extraction span attributes may intentionally retain the final skipped-diff count as trace overview data.
     attributes:
       - ref: file_change_diff_skip_reason
         required: true
     cardinality:
       maximum_attribute_combinations: 2
     zero_policy: omit_datapoint_when_no_diff_is_skipped
-    migration:
-      replaces:
-        - gitlode.file_change_expansion span-local skipped_size counter
-        - gitlode.file_change_expansion span-local skipped_binary counter
-        - gitlode.extract span-local skipped_diffs counter as a metric source
-      notes:
-        - Terminal run and extraction span attributes may intentionally retain the final skipped-diff count as trace overview data.
 
   - id: line_diff_compute_operation
     name: gitlode.line_diff.compute.operation
@@ -735,9 +669,6 @@ metrics:
       - 2.5
       - 5
     zero_policy: record_zero_duration_if_reported_by_monotonic_clock
-    migration:
-      replaces:
-        - line_diff.compute per-operation span duration
 
   - id: line_diff_compute_input_size
     name: gitlode.line_diff.compute.input.size
@@ -816,9 +747,6 @@ metrics:
       - 2.5
       - 5
     zero_policy: record_zero_duration_if_reported_by_monotonic_clock
-    migration:
-      replaces:
-        - gitlode.output.write per-record span duration
     notes:
       - A write that persists bytes and then fails during rotation close records error duration but no successful output-write record.
 
@@ -915,9 +843,6 @@ metrics:
       - 0.05
       - 0.1
     zero_policy: record_zero_duration_if_reported_by_monotonic_clock
-    migration:
-      replaces:
-        - gitlode.projection.project per-record span duration
     notes:
       - Histogram count is the built-in projection operation count; no duplicate counter is defined.
       - Projection mode is intentionally omitted because plugin work is outside this measurement.

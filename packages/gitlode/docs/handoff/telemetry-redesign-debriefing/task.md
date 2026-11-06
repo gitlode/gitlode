@@ -74,6 +74,8 @@ B入口初稿は`94f815e`で保存。[独立レビュー](assignment-output-conc
 
 ## Open Items
 
+2026-11-06 catalog節レビュー: Human承認に基づきmetrics.yamlのmigration 21箇所から旧観測との対応履歴を除去。現行に必要な13件のnotesはrecording.notesまたはmetric直下notesへ移設し、旧名称・開発sliceへの言及2件を現在の意味へ言い換えた。既存removed_observationsは別の現行契約として保持。移設時のYAML構造比較で他の定義に変更なしを確認し、catalog契約テスト25件が通過。文書全体のHumanレビューは継続中。
+
 instrumentation初稿`8bf9c0a`の[独立レビュー](assignment-output-instrumentation-review.md)は必須補正なし。任意提案のsink失敗＋時計欠測の例を追加。37リンク/anchorと全体format:write/check、代表実装・catalogを確認済み。Humanによる説明量・構成のレビュー待ち。
 
 入口の用語レビューを反映。main/workerはtelemetryと主機能の区分ではなく実行場所の区分と説明。recorderはOTel型や共通基底型ではなくgitlodeの反復する実装パターンとして入口で定義し、後続4文書の初出から参照する。一般語は通常表記、具体的interface/factoryだけcode表記とする。owner・instrumentation・no-op・Tracer・attributesの初出も補足。product work/operationは通常の説明語として例を示し、用語体系を増設しない。小規模な補正のためTrunkで実装照合・リンク・書式検証を担当し、新たなBranchは設けない。Human再確認待ち。

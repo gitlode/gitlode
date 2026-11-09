@@ -210,12 +210,14 @@ The worker finalizes telemetry on success, typed application failure, and unexpe
 failure. Presentation uses a success-only profile UX: a failed
 application run does not render a profile even though telemetry resources are still finalized.
 
-Local profiling and a future external destination are mutually exclusive. External export,
-configuration, sampling, exporters, and a destination abstraction are not implemented. No
-extension interface is added merely to reserve that future.
+The runtime currently supports local collection only. It composes that implementation directly,
+without a general destination abstraction. This keeps composition focused on the implemented
+collection path. Instrumented code uses the OTel API, keeping recording contracts separate from
+the local collection implementation. There is no external exporter or export configuration.
 
-Local tracing uses complete recording suitable for profiling. A future export-only destination may
-apply its own sampler without needing a combined local/export sampling policy.
+Local tracing uses complete recording suitable for profiling, rather than sampling a subset of
+spans. Recording and retention are separate: the local collector still applies the admission,
+aggregation, and retention policies described below.
 
 ## Local collection
 
@@ -477,9 +479,8 @@ declarations.
 - Treating CLI table layout as a stable machine-readable format.
 - Keeping individual spans or raw histogram samples for local profile rendering.
 - Providing a detailed per-item trace mode.
-- Combining local profiling and external export.
-- Implementing external export, its configuration, or shutdown timeout policy.
-- Adding a general telemetry backend or destination extension point in anticipation of export.
+- Supporting external telemetry destinations; the runtime scope is local collection as described
+  in [local profile mode](#local-profile-mode).
 - Recording sensitive or unbounded values for local diagnosis by default.
 
 ## Where to read next

@@ -580,9 +580,8 @@ attribute sets, and buckets are maintained in the [observation catalog](#observa
 - Local profile includes plugin spans with calls, duration, and errors but excludes their arbitrary
   attributes and plugin-created metrics. Host-owned plugin projection metrics are included.
 - Instrumentation scope identifies the plugin package that provides instrumentation, not an
-  arbitrary workload injected through that package. If a future general-purpose IPC or custom-script
-  plugin needs workload-level comparison, introduce and review a separate bounded semantic
-  dimension then; do not preemptively encode namespace, script identity, or configuration now.
+  arbitrary workload injected through that package. The current catalog does not add namespace,
+  script identity, or configuration as workload-comparison dimensions.
 - There are no duplicate plugin-init or bootstrap metrics: their bounded spans already
   retain callback duration, results, aggregate counts, and compatibility-warning counts.
 - A plugin return value outside `PluginProjectionResult` is not forced into a cataloged metric

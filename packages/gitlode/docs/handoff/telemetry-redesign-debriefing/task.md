@@ -76,6 +76,8 @@ B入口初稿は`94f815e`で保存。[独立レビュー](assignment-output-conc
 
 ## Open Items
 
+2026-11-09 runtime節レビュー反映: Local profile modeは現行のlocal-only構成、OTel APIとの分離、完全記録と保持制約の違いを説明する。外部exportの排他方針・sampling・先回りした抽象化を設けない判断、およびplugin workload identityの条件付き拡張指針は[既存拡張判断のhandoff](follow-up-extension-decisions.md)へ移設。既存の判断を撤回・未決定化せず、実装計画も追加しない。non-goalsは現在の範囲へ整理。runtime全体のHumanレビューは継続中。
+
 runtime初稿`e3e7726`は[独立レビュー](assignment-output-telemetry-runtime-review.md)で必須補正なし。代表実装と既存詳細契約の整合、関連39リンク/anchor、全体format:write/checkを確認。現在はHumanのruntime本文レビュー待ち。製品コード変更・テスト再実行・測定はなし。
 
 instrumentation全体の仕上げレビュー: 読書経路へ拡充済みSignal selectionを組み込み、重複した前提案内・局所成功の例・catalog説明を整理。主題中心の短い見出し、現在形の記述、owner/recorderの分担を揃えた。概要・具体例・参照契約として役割が異なる重複は保持。durationとprojection countの記述へ時計欠測条件を補い、plugin自作metricとhost所有metricを区別した。代表source/catalogに照合。Trunkによる文書内の限定補正で、新たな製品変更・計測・独立Branchはなし。Human最終確認待ちであり、runtime段階へは未移行。

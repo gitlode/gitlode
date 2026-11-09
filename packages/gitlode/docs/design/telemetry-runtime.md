@@ -8,17 +8,14 @@ report construction, and failure isolation. It builds on [telemetry concepts](te
 
 For a first reading, follow the [runtime overview](#runtime-overview),
 [run lifecycle](#run-lifecycle), and [aggregation example](#from-observations-to-a-report).
-These explain the path from recording to a usable report before the detailed contracts below.
+These three sections explain the whole runtime from complementary perspectives: its components,
+their sequence of activity, and the transformation of observations into report data. The detailed
+contracts begin at [Worker telemetry session](#worker-telemetry-session).
 Continue with [profile interpretation](../profiling.md) when you are ready to read the output.
 
-| Question                                           | Reference                                                             |
-| -------------------------------------------------- | --------------------------------------------------------------------- |
-| Who owns providers, context, and finalization?     | [Worker telemetry session](#worker-telemetry-session)                 |
-| What changes when profiling is enabled?            | [Local profile mode](#local-profile-mode)                             |
-| What is retained or discarded during collection?   | [Local collection](#local-collection)                                 |
-| What can report consumers rely on?                 | [Profile report and presentation](#profile-report-and-presentation)   |
-| How does telemetry failure affect the run?         | [Failure isolation](#failure-isolation)                               |
-| Where does each part of the implementation belong? | [Source and dependency boundaries](#source-and-dependency-boundaries) |
+For direct reference, the table beneath the overview diagram maps its components to their detailed
+explanations. Cross-cutting questions have separate entries: [profile modes](#local-profile-mode),
+[failure isolation](#failure-isolation), and [source and dependency boundaries](#source-and-dependency-boundaries).
 
 ## Runtime overview
 
@@ -46,6 +43,18 @@ flowchart LR
   end
   R -->|worker result| P[Main thread presentation]
 ```
+
+The diagram names runtime components and their outputs; the detailed sections group them by
+responsibility. Use this correspondence to move from the whole path to a particular part:
+
+| Diagram element                              | Detailed explanation                                                                                                                            |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tracer and spans / Meter and instruments     | [Worker telemetry session](#worker-telemetry-session): provider ownership and context                                                           |
+| Local span processor                         | Local collection → [Span aggregation](#span-aggregation)                                                                                        |
+| SDK metric aggregation / Local metric reader | Local collection → [Metric collection](#metric-collection)                                                                                      |
+| Report builder / ProfileReport               | [Profile report and presentation](#profile-report-and-presentation): construction and consumer contracts                                        |
+| Collection and lifecycle diagnostics         | [Availability and diagnostics](#availability-and-diagnostics) for report evidence; [Failure isolation](#failure-isolation) for runtime handling |
+| Main thread presentation                     | [Presentation](#presentation): interpreting the report for display                                                                              |
 
 The two collection paths have different timing. Span aggregation happens as spans end during the
 run; metric collection happens during finalization. Neither path keeps a replayable history of all
@@ -145,9 +154,17 @@ Retention limits bound the local representation, not every allocation involved i
 particular, the metric-point limit is applied after SDK collection, so it is not a global bound on
 SDK memory during a run. Overflow marks affected data partial without changing the application
 result. Initialization failure instead yields no report, and shutdown failure need not invalidate
-measurements already collected. The contracts below define these distinctions and their limits.
+measurements already collected.
+
+This completes the overall explanation. The remaining sections give the detailed contracts for
+session ownership, collection, report construction and presentation, followed by the cross-cutting
+failure and dependency boundaries. They can be read in order or reached through the overview's
+component map.
 
 ## Worker telemetry session
+
+This section details the owner introduced in the [runtime overview](#runtime-overview) and the
+initialization and finalization responsibilities shown in the [run lifecycle](#run-lifecycle).
 
 One `WorkerTelemetrySession` owns telemetry for one worker run. The owner and its type-only backend
 contract are SDK-free. Requested Disabled selects API no-op telemetry before any enabled loader,
@@ -221,6 +238,11 @@ aggregation, and retention policies described below.
 
 ## Local collection
 
+This section details the overview's local span processor and local metric reader. They turn the two
+recording paths into retained aggregates for the report builder, with different collection timing.
+
+### Span aggregation
+
 The local span processor aggregates on `onEnd()` and never retains span objects. Its key is
 instrumentation scope plus span name. It records calls, total duration, maximum duration, `ERROR`
 status count, and only allowlisted attribute summaries. It performs no I/O, returns no promises,
@@ -232,12 +254,16 @@ Attribute reducers are selected by collection policy:
 - a bounded set of distinct values; or
 - numeric minimum and maximum.
 
-Metrics use a local manual reader and are collected once during finalization. Counter and histogram
+### Metric collection
+
+The local metric reader collects SDK-aggregated metrics once during finalization. Counter and histogram
 datapoints retain their bounded attribute sets. Histograms retain count, sum, optional minimum and
 maximum, and explicit bucket counts, not raw samples. Approximate percentile display is not part of
 the current profile. Collection passes a 1,000 ms timeout to the OpenTelemetry SDK. This default is
 long enough for ordinary asynchronous observations while bounding how long a completed run waits on
 a faulty callback; it is an internal lifecycle policy, not a CLI option.
+
+### Retention limits
 
 Collection limits per run are:
 
@@ -250,6 +276,11 @@ Excess values are summarized into bounded overflow data. Overflow is a normal co
 not an application warning or failure.
 
 ## Profile report and presentation
+
+This section follows the overview's report builder, `ProfileReport`, and main-thread presentation.
+The builder combines retained span and metric data with diagnostics into an SDK-independent report.
+The report carries both measurements and evidence about their availability; presentation consumes
+that contract after the worker result crosses to the main thread.
 
 ### Report structure
 
@@ -387,6 +418,10 @@ Occurrence count is not loss quantity; known, unknown and omitted detail remain 
 overflow stays in the Profile block and does not become an application warning.
 
 ## Failure isolation
+
+The overview's diagnostics path carries evidence of telemetry problems into the report when one can
+be produced. This section explains how those problems are handled during initialization and
+finalization; [availability and diagnostics](#availability-and-diagnostics) defines their report representation.
 
 Enabled import resolution/evaluation, hook or local SDK initialization failure selects Degraded
 API no-op telemetry. Execution emits one sanitized structured warning, continues extraction, and

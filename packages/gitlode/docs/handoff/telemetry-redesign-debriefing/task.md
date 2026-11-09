@@ -76,6 +76,8 @@ B入口初稿は`94f815e`で保存。[独立レビュー](assignment-output-conc
 
 ## Open Items
 
+2026-11-09 runtime構成レビュー反映: overview/lifecycle/集約例を全体説明の3視点として明示し、詳細契約への移行を案内。冒頭の質問表を図の要素→詳細節の対応表へ置き換え、横断的な質問への直接リンクは冒頭に保持。Local collectionをSpan aggregation / Metric collection / Retention limitsに分け、session・report・failure節にもoverviewとの接続を追加。既存の仕様・契約とファイル構成は維持。Humanのruntimeレビュー継続中。
+
 2026-11-09 runtime節レビュー反映: Local profile modeは現行のlocal-only構成、OTel APIとの分離、完全記録と保持制約の違いを説明する。外部exportの排他方針・sampling・先回りした抽象化を設けない判断、およびplugin workload identityの条件付き拡張指針は[既存拡張判断のhandoff](follow-up-extension-decisions.md)へ移設。既存の判断を撤回・未決定化せず、実装計画も追加しない。non-goalsは現在の範囲へ整理。runtime全体のHumanレビューは継続中。
 
 runtime初稿`e3e7726`は[独立レビュー](assignment-output-telemetry-runtime-review.md)で必須補正なし。代表実装と既存詳細契約の整合、関連39リンク/anchor、全体format:write/checkを確認。現在はHumanのruntime本文レビュー待ち。製品コード変更・テスト再実行・測定はなし。

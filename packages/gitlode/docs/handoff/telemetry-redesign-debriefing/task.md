@@ -78,6 +78,8 @@ B入口初稿は`94f815e`で保存。[独立レビュー](assignment-output-conc
 
 ## Open Items
 
+2026-11-10 profiling入口レビュー反映: ユーザ文書としての入口を明示し、冒頭で用途・不要ならusageへ戻れる導線を説明。SDK/no-op/context managerやreport内部のsnapshot/provenance等は利用者視点の表現とruntime参照へ整理。Scope/attributes/span/counter/histogramは表示の読解に必要なため短く定義。後半の診断例もstream/file expansion/DAGの導入を補い、OTel知識を前提にしない読書経路へ調整。表示の厳密な順序・source設定は既存catalog/runtimeへ参照する。Humanレビュー継続中。
+
 2026-11-10 profiling草案`0a3b6ea`を[独立レビュー](assignment-output-profiling-review.md)。必須補正なし。Trunkで差分と代表実装を照合し、同一package name/version Scopeを共有するplugin registrationの集約を明確化する任意提案を採用。26リンク/anchorとformat:write/checkを確認。製品コード変更・製品テスト・性能測定なし。現在はprofiling.mdのHumanレビュー待ちで、development以降へはまだ進まない。
 
 2026-11-10 runtime節レビュー反映: Availability and diagnosticsをMeasurement availabilityへ改題し、利用可能な計測値を残しながら欠落・不確かさを示す目的→3種の情報の役割→statusとdurationの例→Diagnostic evidenceの順に整理。後続節に分散していたstatusと診断保持契約を集約し、builderのvalidation拒否・例外fallbackの処理はFailure isolationへ移設。既存契約を保持し、本文と図の参照先を更新。Humanのruntimeレビューは継続中。

@@ -1,52 +1,50 @@
 # gitlode Profiling Guide
 
-This guide helps gitlode developers use profile results to investigate product code. It explains
-how to read the output, narrow a performance question, and distinguish evidence from a hypothesis.
-The profile summarizes instrumented work; it is not a system profiler for all CPU, memory, garbage
-collection, or storage activity.
+Profiling shows how much work gitlode performs and how long selected operations take. It is
+primarily useful to developers investigating performance and improving gitlode's code. Some results
+can also help explain the effect of application settings. You do not need profiling to extract
+repository data; if that is your goal, continue with the [usage guide](usage.md).
 
-`--profile` enables one local OpenTelemetry collection session for the worker run. It uses the
-same application path, Git operations, plugin callbacks, and JSONL output as an unprofiled run.
-The report is SDK-independent and is created after application resources have been disposed.
+Add `--profile` to an extraction command to request a local Profile summary. Extraction still
+uses the same Git operations, plugins, and JSONL output. Profiling adds measurement work, so it
+should not be assumed to have no performance cost. The summary covers selected parts of gitlode,
+not all CPU, memory, or storage activity on the system.
 
 ## Reading this document
 
-Read the CLI behavior and display explanations first, then follow the
-[investigation workflow](#investigation-workflow) and [diagnostic examples](#diagnostic-examples).
-For a specific question, start with [long extraction streams](#long-extraction-streams),
+No OpenTelemetry knowledge is required to read this guide. Start with
+[CLI behavior](#cli-behavior), [output structure](#generic-hierarchy), and
+[values and diagnostics](#values-and-diagnostics) to understand the displayed results.
+You can stop there if you only want to read a profile.
+
+The [investigation workflow](#investigation-workflow) and [diagnostic examples](#diagnostic-examples)
+then explain how developers connect results to the code. They introduce the relevant processing
+steps as needed. For a specific question, start with [long extraction streams](#long-extraction-streams),
 [file expansion](#file-expansion), or [traversal work](#traversal-work).
 
-The [telemetry concepts](design/telemetry.md) explain the design vocabulary. The
-[instrumentation guide](design/telemetry-instrumentation.md) connects observations to product
-operations, and the [runtime guide](design/telemetry-runtime.md) explains how observations become
-the report. You can use this guide directly, returning to those explanations when a measurement
-boundary or collection limitation matters.
+For implementation details, the [telemetry concepts](design/telemetry.md) introduce OpenTelemetry,
+the library framework used for measurement, and gitlode's design vocabulary. The
+[instrumentation guide](design/telemetry-instrumentation.md) explains where measurements are taken;
+the [runtime guide](design/telemetry-runtime.md) explains how they are collected and assembled.
+These are optional routes into the developer documentation, not prerequisites for this guide.
 
 ## CLI behavior
 
-The application summary is printed first. A successful, non-quiet run may then print a Profile
-block. Failed runs finalize telemetry but do not display a profile. `--quiet` suppresses progress,
-summary, and profile output. If local initialization degrades, extraction continues with a
-sanitized warning and no Profile block.
+The application summary is printed first. A successful run may then print a Profile block.
+Failed runs do not display a profile. `--quiet` suppresses progress, summary, and profile output.
+If profiling cannot be initialized, extraction continues with a warning and no Profile block.
 
-With profiling disabled, the source session selects API no-op telemetry without importing its local
-SDK implementation, constructing SDK providers or installing a context manager. Initialization
-failure after an enabled request also falls back to API no-op telemetry, after owned partial cleanup;
-it may already have loaded SDK code. The [telemetry contract](design/telemetry-runtime.md#worker-telemetry-session)
-defines no-op root/context semantics. Release checks verify this boundary in emitted bundles and
-installed CLI/worker execution; these functional checks do not quantify execution-time overhead.
+Without `--profile`, gitlode does not collect a profile. The implementation's disabled path and
+cleanup behavior are described in the [runtime guide](design/telemetry-runtime.md#worker-telemetry-session).
 
 ## Generic hierarchy
 
-The view groups every retained Span, counter, and histogram by instrumentation Scope name and
-optional version. Within each Scope, full observation names appear directly as rows with a `/`
-prefix; namespace grouping is disabled by default. Source-level namespace grouping remains
-available for layout experiments; see [CLI styling guidance](design/cli.md).
-Kinds are not separate sections or badges. Different kinds and repeated metric points with the
-same name remain independent rows, ordered by kind and typed attributes.
+The output groups measurements under `Scope` headings. A Scope names the part of gitlode or the
+plugin package that supplied the measurements, optionally including its version. A measurement's
+name appears below it with a `/` prefix. Additional labels, called **attributes**, describe the
+measured work, such as the Git implementation or the purpose of an object read.
 
-The following plain output illustrates formatting, including heading padding. Its values are
-examples, not benchmark results:
+The following plain output illustrates formatting. Its values are examples, not benchmark results:
 
 ```text
  Profile
@@ -57,50 +55,64 @@ examples, not benchmark results:
       /gitlode.git.object.purpose = materialize
 ```
 
-Scopes, names, kinds, and typed attributes determine a stable code-unit order. If namespace
-grouping is enabled in source, short names may carry measurements on a namespace line, and a
-name that is also a namespace shows its attributes before child observations. Malformed-dot names and strings that could be confused with delimiters,
-booleans, or numbers are quoted and escaped. Unknown admitted names and plugin Scopes use the same
-rules; there is no Plugins or fallback bucket.
+Here, `gitlode.git` identifies the measurement source. The first row summarizes a timed operation;
+the second counts cache lookups. The indented attributes describe those lookups. Rows with the
+same measurement name can appear more than once when they describe different attribute values.
+Plugins use the same layout as gitlode's own measurements.
 
-This hierarchy identifies instrumentation sources. It is not execution order or a call tree:
+Rows have a stable order based on their identities. This is not execution order or a call tree:
 rows next to each other need not describe consecutive work, and indentation does not establish
-which operation called another. Use the [operation mapping](design/telemetry-instrumentation.md#following-a-run-through-its-observations)
-to find the product responsibility behind a row.
+which operation called another. Names and string values are quoted or escaped where needed to
+avoid confusing them with separators or other value types. The
+[operation mapping](design/telemetry-instrumentation.md#following-a-run-through-its-observations)
+connects measurement names to the code's responsibilities.
 
 ## Values and diagnostics
 
-Spans show calls, total, average, maximum, errors, and bounded attribute summaries. Counters show
-one value per retained typed attribute set. Histograms show samples, total, average, nullable
-minimum and maximum; retained buckets are not expanded and percentiles are not calculated.
-Explicit zero is preserved. An unavailable field is `—`, never a synthetic zero.
+The profile displays three forms of measurement. They share the same layout rather than appearing
+in separate sections:
 
-Durations use ns, µs, ms, or s; sizes use B, KiB, MiB, or GiB. Values use at most four significant
-digits, promote when rounding reaches the next unit, and use scientific notation where necessary so
-a nonzero value is never displayed as plain zero. Measurement numbers and units are adjacent
-without a separating space (for example `6.9s`, `1KiB`, `670objects`). Report values themselves are not rounded.
+| Form      | Meaning and displayed values                                                                                                                                                                                            |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Span      | A timed operation, summarized across calls with the same name and Scope. Shows `calls`, `total`, `avg`, `max`, `errors`, and summaries of recorded attributes. The interval can include waiting as well as active work. |
+| Counter   | An accumulated amount, such as output bytes or completed records. Each recorded combination of attributes has its own value.                                                                                            |
+| Histogram | A summary of repeated measurements, such as write durations or input sizes. Shows `samples`, `total`, `avg`, `min`, and `max` when available; individual samples are not listed.                                        |
 
-When collection or lifecycle issues exist, a compact notice follows the Profile title. Structured
-details appear at the narrowest evidenced report, Scope, observation, point, or attribute location.
-An identified observation with no valid result remains visible as `unavailable`; valid siblings
-remain ordinary rows. Occurrence counts, known loss amounts, unknown loss amounts, and omitted
-diagnostic detail are kept distinct.
+These names also appear in the developer documentation. A **metric** there means a numerical
+measurement recorded using an instrument such as a counter or histogram. Histogram ranges retained
+internally are not expanded in the CLI, and percentile values such as a 95th percentile are not
+calculated. Attribute summaries retain limited detail rather than a complete list of operations.
+An explicit zero is preserved. An unavailable field is `—`, never a replacement zero.
 
-If normal report construction fails, the ordinary Profile path explains whether validated
-measurement results are present. Without a trusted snapshot, all three results are unavailable and
-no partial measurements are reconstructed. If earlier issue provenance is unavailable, that is
-stated separately.
+Durations use ns, µs, ms, or s (nanoseconds through seconds); sizes use B, KiB, MiB, or GiB
+(bytes and binary multiples). Values use at most four significant digits and move to a larger unit
+when rounding reaches its boundary. Scientific notation is used where necessary so a nonzero value
+is never displayed as plain zero. Numbers and units are adjacent, for example `6.9s`, `1KiB`, or
+`670objects`. This rounding affects the display, not the collected values.
 
-Available numeric values and scalar attribute values use the terminal's default foreground without
-additional emphasis. This body-text treatment is shared with progress and completion values.
-Color and emphasis supplement the hierarchy and notices; plain text retains their meaning.
-Heading backgrounds include one space of padding on each side. Plain output retains the same
-spacing. Developers adjusting the display can follow the [CLI styling guidance](design/cli.md)
-and evaluate the complete output on their own repositories.
+If a problem affects profile collection or completion, a notice follows the Profile title.
+Details appear beside the affected group, measurement, or attribute when its location is known.
+A measurement identified as having no usable result remains visible as `unavailable`; unaffected
+results remain visible normally. The number of reported problems is not necessarily the number
+of lost measurements. Known loss amounts, unknown loss amounts, and omitted problem details
+are distinguished.
 
-Terminal formatting is for human diagnosis and is not a machine-readable compatibility contract.
-Consumers requiring a protocol should use the structured `ProfileReport` at the worker boundary
-rather than parsing CLI spacing or punctuation.
+If assembling the profile fails, the display explains whether any validated results remain.
+When none can be recovered safely, all three measurement categories are unavailable. It also
+states when information about earlier problems is unavailable. This describes a problem with the
+profile, not a replacement for the application's extraction result.
+
+Color and emphasis supplement the headings and notices; plain text retains their meaning.
+Available numbers and attribute values use the terminal's default foreground. Heading backgrounds
+include one space of padding on each side, which plain output also retains. Developers changing
+layout, ordering, grouping, or styling can consult the
+[presentation contract](design/telemetry-runtime.md#presentation),
+[view catalog](design/telemetry-catalog/profile-view.yaml), and [CLI styling guidance](design/cli.md).
+
+The CLI display is intended for people. Its spacing and punctuation are not a stable format for
+scripts to parse. Developers needing structured results should consult the
+[report contract](design/telemetry-runtime.md#report-structure) for `ProfileReport`, the internal
+report passed from extraction to presentation.
 
 ## Investigation workflow
 
@@ -118,8 +130,8 @@ number alone does not establish a defect or identify its cause.
    These provide starting points, not an additive breakdown of process time.
 4. Compare narrower duration measurements with their sample counts, outcomes, and relevant work
    or size measurements. Separate more operations from more time per measured operation.
-5. Return to the operation owner and its measurement boundary. State a hypothesis, then identify
-   the additional evidence needed to check it before changing code.
+5. Return to the code responsible for the operation and check where its measurement starts and ends.
+   State a hypothesis, then identify the additional evidence needed to check it before changing code.
 
 ### Available evidence
 
@@ -136,7 +148,7 @@ zero-work result; check the [CLI behavior](#cli-behavior) first.
 
 ### Work volume and cost
 
-For one duration histogram and one retained attribute set, read total, samples, and average
+For one duration histogram and one recorded combination of attributes, read total, samples, and average
 together. A larger total with more samples suggests investigating work volume. A larger average
 suggests investigating the cost or mix of measured operations. Neither establishes a cause without
 checking that the workloads and measurement coverage are comparable.
@@ -144,7 +156,7 @@ checking that the workloads and measurement coverage are comparable.
 Keep each measurement's denominator. Histogram samples count recorded timings; a separate
 operation or successful-record counter can have a different completion rule and can include work
 whose timing was unavailable. Do not recompute a duration average using an unrelated counter.
-Metric attribute sets, such as outcome or fact type, also distinguish populations that should not
+Measurement attributes, such as success/failure outcome or the kind of extracted data, also distinguish populations that should not
 be combined without considering their meaning.
 
 Durations can overlap. Stream lifetimes include waits, expansion includes blob and diff work, and
@@ -155,15 +167,21 @@ and externally measured process time also cover different
 
 ## Diagnostic examples
 
-These examples describe how to reason from available observations. They are not measured findings
+These examples are for developers investigating gitlode's processing steps. They describe how to
+reason from available measurements. They are not measured findings
 about a particular repository, and they do not prescribe an optimization before its cause is checked.
 
 ### Long extraction streams
 
+Extraction passes data through connected streams: traversal supplies repository data, projection
+maps it into output records and applies plugins, and output writes those records. A stream is
+consumed a little at a time as the next step requests data. Its lifetime includes waits between
+requests, not just the time spent producing data.
+
 **Evidence to read.** A long `gitlode.projection` or `gitlode.traversal` describes a consumption
 lifetime. Compare `gitlode.projection.duration` for built-in mapping,
 `gitlode.plugin.projection.duration` for plugin callbacks, and `gitlode.output.write.duration`
-for sink calls. At file granularity, also inspect expansion and its blob/diff measurements.
+for calls that write output records. At file granularity, also inspect expansion and its blob/diff measurements.
 
 **Hypotheses.** If write durations account for substantial measured work while mapping durations
 remain small, output handling is a candidate for investigation. If a plugin's callback durations
@@ -171,14 +189,18 @@ are prominent, that plugin's work is a candidate. In either case, downstream wor
 the open streams even when traversal and built-in mapping have not become more expensive.
 
 **Additional checks.** Compare sample counts and outcomes, successful records, output bytes, and
-created files before interpreting a larger write total as slower storage. A sink call includes
+created files before interpreting a larger write total as slower storage. An output-write call includes
 serialization, opening, and rotation work; it is not a disk-only measurement. Multiple plugin
 registrations sharing the same package name/version Scope do not provide separate timings for
 each configuration. Follow the [pull-driven pipeline](design/execution-flow.md#how-consumption-drives-the-pipeline)
 and the [output recording example](design/telemetry-instrumentation.md#example-writing-one-output-record)
-to locate the owner and the work included in its measurement.
+to locate the responsible code and the work included in its measurement.
 
 ### File expansion
+
+At file granularity, gitlode turns each commit's changed files into a batch of data for projection.
+This step, called file expansion, can read file contents from Git objects (blobs) and compare lines
+before passing the completed batch downstream.
 
 **Evidence to read.** Compare `gitlode.file_change.expansion.duration`, expanded-fact counts and
 expansion sizes with `gitlode.git.blob.read.duration` and `gitlode.line_diff.compute.duration`.
@@ -199,10 +221,14 @@ batch construction, guards, and the calls through `GitAdapter` and `LineDiffCalc
 
 ### Traversal work
 
+Traversal follows the commit history to select data for extraction. Git history forms a directed
+acyclic graph (DAG): commits refer to their parents without forming cycles. DAG work counters
+measure steps in walking that graph; object cache counters describe reuse of previously read data.
+
 **Evidence to read.** Where the selected implementation provides them, inspect Git object cache
 lookups, cache hits, completed reads, and DAG work counters. Preserve their purpose and other
-attribute distinctions. Adapter-yielded commits and extraction's unique accepted commits describe
-different boundaries and need not have equal counts.
+attribute distinctions. Commits returned by the Git access implementation and unique commits accepted for extraction
+are counted at different steps and need not have equal counts.
 
 **Hypotheses.** More cache lookups or DAG work for comparable accepted output can motivate checking
 repeated traversal or differences in the selected history. A change in cache reuse can motivate
@@ -225,7 +251,7 @@ occurred together. For example, a shared `gitlode.git.ref.resolve` aggregate can
 into setup and planning costs from its parent relationships, because those relationships are not
 retained in the report.
 
-Metric points preserve their own attribute sets, but separate histograms still do not pair
+Counter and histogram results preserve their own combinations of attributes, but separate histograms still do not pair
 individual samples. A profile can narrow an investigation while leaving the final attribution
 unresolved. The [aggregation example](design/telemetry-runtime.md#from-observations-to-a-report)
 explains this boundary. A display change cannot reconstruct information that collection discarded.

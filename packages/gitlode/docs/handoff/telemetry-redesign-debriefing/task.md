@@ -40,6 +40,8 @@ O-N 差分は補助資料として利用し、分析の評価基準や最終成�
 
 ## Current State
 
+2026-11-10 Humanはtelemetry-runtime.mdを`b881b9e`まで確認し完了を承認。現在の共同編集単位はprofiling.md。既存の表示仕様を保持し、診断の読書経路、観測の可用性、作業量と単価、3つの診断例（stream/output/plugin、file expansion、traversal）、帰属の限界と比較実験への導線を拡充する。草案の照合・独立レビュー後にHumanへ提示する。development/verificationの拡充、A/C/Dは後続。
+
 Humanはinstrumentationの最終調整`d745165`を確認し、現段階の完了を承認。現在の共同編集単位はtelemetry-runtime.md。入口とinstrumentationは受入済みとして扱い、runtimeの概要→状態→lifecycle→集約とreportの説明を拡充する。既存の詳細契約を保持して見出しを整理し、将来のspan集約案は[既存follow-up素材](follow-up-span-aggregation.md)へ移設。Cの採否や実装計画は未決定。次のHumanレビューはruntime本文であり、B全体の完成ではない。
 
 Humanは用語補正`ff2a313`を含むtelemetry.mdを現段階で完成と判断。後続文書との横断調整の余地は残す。現在の共同編集単位はtelemetry-instrumentation.md。既存の対応表とstream lifetime説明を活かし、初読/参照の経路、commit単位の展開、output writeのowner→recorderの具体例、局所的completionと欠測の意味を補強した。独立レビュー後にHumanレビューへ提示する。runtime以降の本文拡充にはまだ進まない。

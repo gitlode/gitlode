@@ -107,6 +107,8 @@ Trunkが全体の設計とHumanとの対話を担い、Branchは定まった範�
 
 ## 8. 最初の執筆単位と契約の移設
 
+2026-11-10進捗: runtimeは`b881b9e`までHuman受入済み。次の共同編集単位はprofiling.mdの診断への使い方と限界。表示契約を保持し、事実・仮説・追加確認を分けた代表例を加える。
+
 進捗更新: instrumentationは全体の最終調整`d745165`までHuman受入済み。現在はruntimeの本文レビュー段階。runtimeに仮置きしていたspan集約の将来案は[follow-up素材](follow-up-span-aggregation.md)へ移設し、現在の情報損失はruntime本文で説明する。
 
 この入口の執筆単位は用語補正`ff2a313`までHuman受入済み。後続文書との横断調整の可能性を残し、現段階の完成とする。次の共同編集はinstrumentationの主機能対応・計装境界の説明。

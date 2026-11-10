@@ -47,14 +47,14 @@ flowchart LR
 The diagram names runtime components and their outputs; the detailed sections group them by
 responsibility. Use this correspondence to move from the whole path to a particular part:
 
-| Diagram element                              | Detailed explanation                                                                                                                            |
-| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| Tracer and spans / Meter and instruments     | [Worker telemetry session](#worker-telemetry-session): provider ownership and context                                                           |
-| Local span processor                         | Local collection → [Span aggregation](#span-aggregation)                                                                                        |
-| SDK metric aggregation / Local metric reader | Local collection → [Metric collection](#metric-collection)                                                                                      |
-| Report builder / ProfileReport               | [Profile report and presentation](#profile-report-and-presentation): construction and consumer contracts                                        |
-| Collection and lifecycle diagnostics         | [Availability and diagnostics](#availability-and-diagnostics) for report evidence; [Failure isolation](#failure-isolation) for runtime handling |
-| Main thread presentation                     | [Presentation](#presentation): interpreting the report for display                                                                              |
+| Diagram element                              | Detailed explanation                                                                                                                    |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Tracer and spans / Meter and instruments     | [Worker telemetry session](#worker-telemetry-session): provider ownership and context                                                   |
+| Local span processor                         | Local collection → [Span aggregation](#span-aggregation)                                                                                |
+| SDK metric aggregation / Local metric reader | Local collection → [Metric collection](#metric-collection)                                                                              |
+| Report builder / ProfileReport               | [Profile report and presentation](#profile-report-and-presentation): construction and consumer contracts                                |
+| Collection and lifecycle diagnostics         | [Measurement availability](#measurement-availability) for report evidence; [Failure isolation](#failure-isolation) for runtime handling |
+| Main thread presentation                     | [Presentation](#presentation): interpreting the report for display                                                                      |
 
 The two collection paths have different timing. Span aggregation happens as spans end during the
 run; metric collection happens during finalization. Neither path keeps a replayable history of all
@@ -285,7 +285,8 @@ that contract after the worker result crosses to the main thread.
 ### Report structure
 
 The worker emits the structured-clone-safe, SDK-independent `ProfileReport` defined by
-[`profile-report.yaml`](telemetry-catalog/profile-report.yaml). Its top-level shape is:
+[`profile-report.yaml`](telemetry-catalog/profile-report.yaml). Schema version 2 is the active worker,
+presentation and tooling contract. Its top-level shape is:
 
 ```ts
 interface ProfileReport {
@@ -298,20 +299,47 @@ interface ProfileReport {
 }
 ```
 
-### Availability and diagnostics
+### Measurement availability
 
-Schema version 2 is the active worker, presentation and tooling contract. Diagnostics carry typed
-targets, signal coverage, effects, extent, attribute selectors, per-kind numeric-field masks,
-detail-loss masks, loss quantities, fixed overflow evidence and report-delivery provenance.
+A profile can remain useful even when some measurements are lost or invalid. `ProfileReport`
+preserves usable measurements and identifies their limitations, so consumers can distinguish
+observed values from missing or incomplete evidence. Three parts of the report serve this purpose:
+
+| Report information  | Role                                                                                                      |
+| ------------------- | --------------------------------------------------------------------------------------------------------- |
+| `signalStatus`      | Describes collection status separately for spans, counters, and histograms.                               |
+| `unavailableFields` | Identifies numeric fields that cannot be used within a retained measurement.                              |
+| Diagnostics         | Explain detected problems, their affected targets, and the loss or uncertainty supported by the evidence. |
+
+Signal status is `complete`, `partial`, or `unavailable` independently for spans, counters, and
+histograms. A complete empty array means collection succeeded with no observations; an unavailable
+signal has an empty array and a diagnostic; a partial signal may retain any usable observations.
+Overflow makes the affected signal partial but remains a normal profile result.
+
 Measurements carry bounded `unavailableFields`; spans also carry a duration-contribution count so a
-default numeric slot is never interpreted as an observed zero. Diagnostic retention uses 15 detailed
-records plus one fixed summary.
+default numeric slot is never interpreted as an observed zero.
 
-A detected invalid Span duration does not erase valid retained duration contributions. Mixed-validity
+A detected invalid span duration does not erase valid retained duration contributions. Mixed-validity
 aggregates expose the retained total and maximum, make the average unavailable when contribution and
 call coverage differ, and carry a partial status plus bounded omission evidence. If no valid duration
 contribution remains, total, average and maximum are all unavailable; an observed zero-duration
 contribution remains a valid zero.
+
+#### Diagnostic evidence
+
+Diagnostics explain the limits of retained measurements without treating every telemetry problem
+as loss of an entire signal. Their representation is bounded, so it must also preserve evidence
+when individual issue details can no longer be retained.
+
+Diagnostics are bounded structured records with cataloged code, severity, stage, signal, occurrence
+count, and an optional safely normalized message. Lifecycle messages are limited to 512 UTF-16 code
+units and exclude raw exceptions, stacks, paths, records, and attribute values. Equal diagnostics
+are deduplicated by code, stage, signal, and message. Retention uses 15 detailed records plus one
+fixed diagnostic-overflow summary.
+
+Typed targets, signal coverage, effects, extent, attribute selectors, per-kind numeric-field masks,
+detail-loss masks, loss quantities, fixed overflow evidence and report-delivery provenance describe
+where and how the report is affected.
 
 The diagnostic contract retains confirmed whole-result-unavailable evidence on each detailed
 record and in the reserved summary. The accumulator accepts that evidence only with a collection-loss
@@ -322,15 +350,8 @@ semantic inputs are rejected by fixed cardinality before iteration when their su
 the finite contract universe. Exact safe-integer sums are not saturation; only clamping sets the
 saturation flag, which remains set after later merges.
 
-Status derivation rejects an `unavailable` input paired with retained values. The normal builder
-isolates that validation rejection, retains valid measurements and sibling signals, records bounded
-validation evidence and derives a partial result. A real exception from the normal builder body takes
-the independent fixed fallback exactly once. The fallback accepts prior issue details only through
-an accumulator-issued, detached, runtime-frozen snapshot; otherwise it returns empty measurement
-arrays, unavailable signal statuses, a mandatory report-delivery diagnostic and fixed evidence that
-prior issue detail is unavailable. It never inspects the thrown payload, retries collection or calls
-the normal builder. Shutdown still runs once, and available shutdown evidence is incorporated without
-changing the application result.
+Report construction preserves usable data when validation fails and has an independent fallback
+for builder exceptions. These recovery paths are described in [Failure isolation](#failure-isolation).
 
 ### Retained measurements
 
@@ -347,11 +368,6 @@ discard later safely iterable siblings. Iterator failure retains values already 
 retry the iterator and records unknown remaining loss rather than an exact count. Metric diagnostics
 retain the narrowest independently validated Scope, observation or point identity.
 
-Signal status is `complete`, `partial`, or `unavailable` independently for spans, counters, and
-histograms. A complete empty array means collection succeeded with no observations; an unavailable
-signal has an empty array and a diagnostic; a partial signal may retain any usable observations.
-Overflow makes the affected signal partial but remains a normal profile result.
-
 Report data uses only plain structured-clone values. Scope identity is name plus a nullable version;
 metric attributes are sorted scalar string, finite-number, or boolean values. Span duration fields
 and duration histogram values use seconds. Counter and histogram units remain the canonical catalog
@@ -362,12 +378,6 @@ Span attribute summaries retain observation counts. Distinct reducers additional
 per-value counts and an overflow count; single reducers retain a conflict count so a violated stable
 value assumption is explicit rather than silently overwritten. Missing conditional attributes do
 not create summaries.
-
-Diagnostics are bounded structured records with cataloged code, severity, stage, signal, occurrence
-count, and an optional safely normalized message. Lifecycle messages are limited to 512 UTF-16 code
-units and exclude raw exceptions, stacks, paths, records, and attribute values. Equal diagnostics
-are deduplicated by code, stage, signal, and message. One of the 16 diagnostic slots is reserved for
-a diagnostic-overflow summary.
 
 Collector output has the exact canonical deterministic order defined by the report catalog: scope
 name, nullable scope version, observation name, and metric attributes, with subordinate span
@@ -421,7 +431,7 @@ overflow stays in the Profile block and does not become an application warning.
 
 The overview's diagnostics path carries evidence of telemetry problems into the report when one can
 be produced. This section explains how those problems are handled during initialization and
-finalization; [availability and diagnostics](#availability-and-diagnostics) defines their report representation.
+finalization; [measurement availability](#measurement-availability) defines their report representation.
 
 Enabled import resolution/evaluation, hook or local SDK initialization failure selects Degraded
 API no-op telemetry. Execution emits one sanitized structured warning, continues extraction, and
@@ -438,6 +448,16 @@ Finalization stages are best-effort and independently guarded. Failure of one st
 later collection or shutdown attempts. A report may contain only the successfully collected signal
 sections and a bounded diagnostic describing missing data. Shutdown failure does not invalidate an
 already-built report.
+
+Status derivation rejects an `unavailable` input paired with retained values. The normal builder
+isolates that validation rejection, retains valid measurements and sibling signals, records bounded
+validation evidence and derives a partial result. A real exception from the normal builder body takes
+the independent fixed fallback exactly once. The fallback accepts prior issue details only through
+an accumulator-issued, detached, runtime-frozen snapshot; otherwise it returns empty measurement
+arrays, unavailable signal statuses, a mandatory report-delivery diagnostic and fixed evidence that
+prior issue detail is unavailable. It never inspects the thrown payload, retries collection or calls
+the normal builder. Shutdown still runs once, and available shutdown evidence is incorporated without
+changing the application result.
 
 The SDK collection timeout makes counters and histograms partial when an asynchronous observable
 callback rejects or does not settle within the bound, records lifecycle diagnostics, and allows

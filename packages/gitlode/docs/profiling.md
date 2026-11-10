@@ -95,8 +95,8 @@ Available numeric values and scalar attribute values use the terminal's default 
 additional emphasis. This body-text treatment is shared with progress and completion values.
 Color and emphasis supplement the hierarchy and notices; plain text retains their meaning.
 Heading backgrounds include one space of padding on each side. Plain output retains the same
-spacing. Developers adjusting the display can follow the source-level styling guidance in
-[CLI styling guidance](design/cli.md) and evaluate the complete output on their own repositories.
+spacing. Developers adjusting the display can follow the [CLI styling guidance](design/cli.md)
+and evaluate the complete output on their own repositories.
 
 Terminal formatting is for human diagnosis and is not a machine-readable compatibility contract.
 Consumers requiring a protocol should use the structured `ProfileReport` at the worker boundary
@@ -172,9 +172,9 @@ the open streams even when traversal and built-in mapping have not become more e
 
 **Additional checks.** Compare sample counts and outcomes, successful records, output bytes, and
 created files before interpreting a larger write total as slower storage. A sink call includes
-serialization, opening, and rotation work; it is not a disk-only measurement. Plugin Scope
-identifies a package, so multiple registrations of that package do not provide separate timings
-for each configuration. Follow the [pull-driven pipeline](design/execution-flow.md#how-consumption-drives-the-pipeline)
+serialization, opening, and rotation work; it is not a disk-only measurement. Multiple plugin
+registrations sharing the same package name/version Scope do not provide separate timings for
+each configuration. Follow the [pull-driven pipeline](design/execution-flow.md#how-consumption-drives-the-pipeline)
 and the [output recording example](design/telemetry-instrumentation.md#example-writing-one-output-record)
 to locate the owner and the work included in its measurement.
 

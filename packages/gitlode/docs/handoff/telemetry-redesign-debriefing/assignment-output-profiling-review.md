@@ -30,4 +30,17 @@ outcome requires no commit. Trunk records the result here after independently ch
 
 ## Result
 
-Pending.
+Completed read-only review of `0a3b6ea` against its parent. No required corrections.
+The reviewer checked duration sample versus success-count coverage, expansion batch boundaries,
+concurrent blob reads, traversal counter semantics and missing commit-read timing, and shared
+plugin recorder identity against representative source and catalogs. Existing display contracts
+remain intact and diagnostic examples distinguish observations, hypotheses, and additional checks.
+
+Trunk independently inspected the actual diff and representative recording/expansion/adapter code,
+then verified the optional plugin Scope clarification against `plugin-bootstrap.ts`: registrations
+sharing the same package name/version Scope are aggregated together. This clarification was adopted.
+Trunk also removed a repeated styling-link phrase, checked 26 local links/anchors, and ran formatting
+write/check. No product code changes, product tests, empirical measurements, or exhaustive audit.
+
+No Branch commit or file edits. Human acceptance of the draft remains pending; no consequential
+design deviations or escalations. The clean review worktree and branch are disposable after review.

@@ -78,6 +78,8 @@ B入口初稿は`94f815e`で保存。[独立レビュー](assignment-output-conc
 
 ## Open Items
 
+2026-11-10 profiling草案`0a3b6ea`を[独立レビュー](assignment-output-profiling-review.md)。必須補正なし。Trunkで差分と代表実装を照合し、同一package name/version Scopeを共有するplugin registrationの集約を明確化する任意提案を採用。26リンク/anchorとformat:write/checkを確認。製品コード変更・製品テスト・性能測定なし。現在はprofiling.mdのHumanレビュー待ちで、development以降へはまだ進まない。
+
 2026-11-10 runtime節レビュー反映: Availability and diagnosticsをMeasurement availabilityへ改題し、利用可能な計測値を残しながら欠落・不確かさを示す目的→3種の情報の役割→statusとdurationの例→Diagnostic evidenceの順に整理。後続節に分散していたstatusと診断保持契約を集約し、builderのvalidation拒否・例外fallbackの処理はFailure isolationへ移設。既存契約を保持し、本文と図の参照先を更新。Humanのruntimeレビューは継続中。
 
 2026-11-09 runtime構成レビュー反映: overview/lifecycle/集約例を全体説明の3視点として明示し、詳細契約への移行を案内。冒頭の質問表を図の要素→詳細節の対応表へ置き換え、横断的な質問への直接リンクは冒頭に保持。Local collectionをSpan aggregation / Metric collection / Retention limitsに分け、session・report・failure節にもoverviewとの接続を追加。既存の仕様・契約とファイル構成は維持。Humanのruntimeレビュー継続中。

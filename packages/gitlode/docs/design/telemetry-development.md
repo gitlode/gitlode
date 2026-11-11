@@ -2,8 +2,7 @@
 
 This guide helps maintainers change product code and telemetry together without losing the meaning
 of the measurements. It explains where to start, which connected parts to inspect, and how to
-choose verification for the change. It describes the current implementation, not a plan to introduce
-new observations or redesign the collection system.
+choose verification for the change.
 
 ## Reading this document
 
@@ -104,9 +103,10 @@ the contracts package rather than importing another owner's recorder implementat
 
 Composition supplies the recorder and its `Meter`, timing, and Scope. Inspect
 [worker composition](../../src/execution/execute-run.ts) for both active and no-op selections.
-In particular, built-in projection has construction paths with and without plugins. When plugins
-are present, stream ownership differs from the standalone built-in projector path; adding recording
-to both indiscriminately can duplicate a logical observation. Disabled and initialization-degraded
+In particular, built-in projection has construction paths with and without plugins. With plugins,
+the outer plugin-enriching projector owns the projection stream span, and the built-in projector's
+stream span is disabled. Built-in mapping metrics remain active on the enabled path. Enabling both
+stream spans would duplicate the logical projection stream observation. Disabled and initialization-degraded
 runs must select the appropriate no-op objects, not merely avoid displaying their results.
 
 Keep stable product ports such as `GitAdapter` free of telemetry parameters added solely for

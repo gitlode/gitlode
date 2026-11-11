@@ -111,6 +111,8 @@ Trunkが全体の設計とHumanとの対話を担い、Branchは定まった範�
 
 ## 8. 最初の執筆単位と契約の移設
 
+2026-11-11進捗: profiling.mdは`93cbd7c`までHuman受入済み。次の共同編集単位はtelemetry-development.mdの継続開発手順。主機能・観測・収集基盤の変更経路と検証選択を説明し、既存契約や将来案の再定義は行わない。
+
 2026-11-10進捗: runtimeは`b881b9e`までHuman受入済み。次の共同編集単位はprofiling.mdの診断への使い方と限界。表示契約を保持し、事実・仮説・追加確認を分けた代表例を加える。
 
 進捗更新: instrumentationは全体の最終調整`d745165`までHuman受入済み。現在はruntimeの本文レビュー段階。runtimeに仮置きしていたspan集約の将来案は[follow-up素材](follow-up-span-aggregation.md)へ移設し、現在の情報損失はruntime本文で説明する。

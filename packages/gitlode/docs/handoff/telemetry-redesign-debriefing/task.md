@@ -78,6 +78,8 @@ B入口初稿は`94f815e`で保存。[独立レビュー](assignment-output-conc
 
 ## Open Items
 
+2026-11-11 profiling全体レビュー反映: 読者の利用・解釈・判断への有用性で記述を再点検。色/強調/foreground/heading余白と表示実装への導線、disabled内部処理への導線、内部histogram保持やreport転送の説明を削除。数値の丸めは読み方に必要な範囲へ短縮し、report構築失敗は利用者の判断（profileの可用性と抽出成否の区別）へ書き換え。診断例の重複した注意と検証設計上の補足を整理。診断能力と誤読防止に必要な境界は保持。Humanレビュー継続中。
+
 2026-11-10 profiling入口レビュー反映: ユーザ文書としての入口を明示し、冒頭で用途・不要ならusageへ戻れる導線を説明。SDK/no-op/context managerやreport内部のsnapshot/provenance等は利用者視点の表現とruntime参照へ整理。Scope/attributes/span/counter/histogramは表示の読解に必要なため短く定義。後半の診断例もstream/file expansion/DAGの導入を補い、OTel知識を前提にしない読書経路へ調整。表示の厳密な順序・source設定は既存catalog/runtimeへ参照する。Humanレビュー継続中。
 
 2026-11-10 profiling草案`0a3b6ea`を[独立レビュー](assignment-output-profiling-review.md)。必須補正なし。Trunkで差分と代表実装を照合し、同一package name/version Scopeを共有するplugin registrationの集約を明確化する任意提案を採用。26リンク/anchorとformat:write/checkを確認。製品コード変更・製品テスト・性能測定なし。現在はprofiling.mdのHumanレビュー待ちで、development以降へはまだ進まない。

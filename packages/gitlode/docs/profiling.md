@@ -34,8 +34,7 @@ The application summary is printed first. A successful run may then print a Prof
 Failed runs do not display a profile. `--quiet` suppresses progress, summary, and profile output.
 If profiling cannot be initialized, extraction continues with a warning and no Profile block.
 
-Without `--profile`, gitlode does not collect a profile. The implementation's disabled path and
-cleanup behavior are described in the [runtime guide](design/telemetry-runtime.md#worker-telemetry-session).
+Without `--profile`, gitlode does not collect a profile.
 
 ## Generic hierarchy
 
@@ -60,17 +59,14 @@ the second counts cache lookups. The indented attributes describe those lookups.
 same measurement name can appear more than once when they describe different attribute values.
 Plugins use the same layout as gitlode's own measurements.
 
-Rows have a stable order based on their identities. This is not execution order or a call tree:
-rows next to each other need not describe consecutive work, and indentation does not establish
-which operation called another. Names and string values are quoted or escaped where needed to
-avoid confusing them with separators or other value types. The
+The displayed order and indentation do not show execution order or which operation called another.
+The
 [operation mapping](design/telemetry-instrumentation.md#following-a-run-through-its-observations)
 connects measurement names to the code's responsibilities.
 
 ## Values and diagnostics
 
-The profile displays three forms of measurement. They share the same layout rather than appearing
-in separate sections:
+The profile displays three forms of measurement:
 
 | Form      | Meaning and displayed values                                                                                                                                                                                            |
 | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -78,17 +74,14 @@ in separate sections:
 | Counter   | An accumulated amount, such as output bytes or completed records. Each recorded combination of attributes has its own value.                                                                                            |
 | Histogram | A summary of repeated measurements, such as write durations or input sizes. Shows `samples`, `total`, `avg`, `min`, and `max` when available; individual samples are not listed.                                        |
 
-These names also appear in the developer documentation. A **metric** there means a numerical
-measurement recorded using an instrument such as a counter or histogram. Histogram ranges retained
-internally are not expanded in the CLI, and percentile values such as a 95th percentile are not
-calculated. Attribute summaries retain limited detail rather than a complete list of operations.
+Percentile values such as a 95th percentile are not displayed. Attribute summaries retain limited
+detail rather than a complete list of operations.
 An explicit zero is preserved. An unavailable field is `—`, never a replacement zero.
 
 Durations use ns, µs, ms, or s (nanoseconds through seconds); sizes use B, KiB, MiB, or GiB
-(bytes and binary multiples). Values use at most four significant digits and move to a larger unit
-when rounding reaches its boundary. Scientific notation is used where necessary so a nonzero value
-is never displayed as plain zero. Numbers and units are adjacent, for example `6.9s`, `1KiB`, or
-`670objects`. This rounding affects the display, not the collected values.
+(bytes and binary multiples). Displayed values are rounded to at most four significant digits,
+for example `6.9s`, `1KiB`, or `670objects`. Very small or large values may use scientific notation;
+a nonzero value is never rounded to plain zero. Rounding affects the display, not the collected values.
 
 If a problem affects profile collection or completion, a notice follows the Profile title.
 Details appear beside the affected group, measurement, or attribute when its location is known.
@@ -97,22 +90,10 @@ results remain visible normally. The number of reported problems is not necessar
 of lost measurements. Known loss amounts, unknown loss amounts, and omitted problem details
 are distinguished.
 
-If assembling the profile fails, the display explains whether any validated results remain.
-When none can be recovered safely, all three measurement categories are unavailable. It also
-states when information about earlier problems is unavailable. This describes a problem with the
-profile, not a replacement for the application's extraction result.
+Profile problems do not by themselves mean extraction failed. If all measurements are unavailable,
+the profile cannot support a performance diagnosis; check the extraction result separately.
 
-Color and emphasis supplement the headings and notices; plain text retains their meaning.
-Available numbers and attribute values use the terminal's default foreground. Heading backgrounds
-include one space of padding on each side, which plain output also retains. Developers changing
-layout, ordering, grouping, or styling can consult the
-[presentation contract](design/telemetry-runtime.md#presentation),
-[view catalog](design/telemetry-catalog/profile-view.yaml), and [CLI styling guidance](design/cli.md).
-
-The CLI display is intended for people. Its spacing and punctuation are not a stable format for
-scripts to parse. Developers needing structured results should consult the
-[report contract](design/telemetry-runtime.md#report-structure) for `ProfileReport`, the internal
-report passed from extraction to presentation.
+The CLI display is intended for people, not as a stable format for scripts to parse.
 
 ## Investigation workflow
 
@@ -167,9 +148,8 @@ and externally measured process time also cover different
 
 ## Diagnostic examples
 
-These examples are for developers investigating gitlode's processing steps. They describe how to
-reason from available measurements. They are not measured findings
-about a particular repository, and they do not prescribe an optimization before its cause is checked.
+These examples show how developers can investigate gitlode's processing steps. They are not
+measured findings about a particular repository.
 
 ### Long extraction streams
 
@@ -254,7 +234,7 @@ retained in the report.
 Counter and histogram results preserve their own combinations of attributes, but separate histograms still do not pair
 individual samples. A profile can narrow an investigation while leaving the final attribution
 unresolved. The [aggregation example](design/telemetry-runtime.md#from-observations-to-a-report)
-explains this boundary. A display change cannot reconstruct information that collection discarded.
+explains this boundary.
 
 ## Comparing runs
 
@@ -265,8 +245,7 @@ An instrumented duration also does not quantify profiling overhead by itself.
 
 The [empirical comparison guidance](contributing/build-test-release.md#empirical-comparisons)
 defines the repository's approach to controlled comparisons and the limits of the resulting evidence.
-Functional telemetry tests establish recording and isolation behavior; they are not performance
-measurements. If the profile leaves a relevant question unanswered, record that uncertainty and
+If the profile leaves a relevant question unanswered, record that uncertainty and
 choose a targeted investigation rather than treating missing data as a performance conclusion.
 
 ## Where to read next

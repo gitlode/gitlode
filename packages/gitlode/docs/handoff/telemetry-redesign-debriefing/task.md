@@ -82,6 +82,8 @@ B入口初稿は`94f815e`で保存。[独立レビュー](assignment-output-conc
 
 ## Open Items
 
+2026-11-12 verification草案`3193163`は[独立レビュー](assignment-output-verification-guide-review.md)で必須補正なし。Trunkでも差分と代表テスト・CIを静的確認し、recorder構成の実検証先execute-run.test.tsへの直接リンクを補う任意提案を採用。既存詳細保証を保持し、30リンク/anchorとformat:write/checkを確認。製品テスト再実行・測定は行っていない。現在はtelemetry-verification.mdのHumanレビュー待ちで、B全体の完成とはしていない。
+
 2026-11-11 development草案`a18271c`は[独立レビュー](assignment-output-development-review.md)で必須補正なし。Trunkでも差分と代表実装を照合し、plugin時に抑制するのはbuilt-inのstream spanでmapping metricsは有効であることを明示する任意補正を採用。39リンク/anchorとformat:write/checkを確認。製品コード変更・製品テスト・測定はなし。現在はtelemetry-development.mdのHumanレビュー待ち。verificationの本文拡充には未着手。
 
 2026-11-11 profiling全体レビュー反映: 読者の利用・解釈・判断への有用性で記述を再点検。色/強調/foreground/heading余白と表示実装への導線、disabled内部処理への導線、内部histogram保持やreport転送の説明を削除。数値の丸めは読み方に必要な範囲へ短縮し、report構築失敗は利用者の判断（profileの可用性と抽出成否の区別）へ書き換え。診断例の重複した注意と検証設計上の補足を整理。診断能力と誤読防止に必要な境界は保持。Humanレビュー継続中。

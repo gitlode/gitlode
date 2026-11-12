@@ -116,8 +116,10 @@ is omitted, and a repeated completion changes neither. Then exercise the pipelin
 path to verify that it completes recording after the awaited sink call, with the right outcome.
 Finally, composition coverage checks that disabled or degraded execution selects the no-op recorder.
 These checks protect different failure modes; the recorder test cannot detect a misplaced call site.
-The [recorder tests](../../test/telemetry/domain-metric-recorders.test.ts) and
-[worker boundary tests](../../test/telemetry/worker-telemetry-boundary.test.ts) provide starting points.
+The [recorder tests](../../test/telemetry/domain-metric-recorders.test.ts),
+[execution composition tests](../../test/execution/execute-run.test.ts), and
+[worker session boundary tests](../../test/telemetry/worker-telemetry-boundary.test.ts) provide
+starting points for these separate responsibilities.
 
 ### Collection and report evidence
 
@@ -256,8 +258,7 @@ Cross-adapter comparison remains semantic and order-independent because line ord
 cross-adapter contract.
 
 Behavioral baselines protect extraction results, checkpoint behavior, and JSONL output. Profile
-semantics are checked separately against the current report and presentation contracts; the
-baseline is not a reason to preserve an obsolete display format. The
+semantics are checked separately against the report and presentation contracts. The
 [behavioral baseline tests](../../test/telemetry/behavioral-baseline.test.ts) use the deterministic
 fixture for these product comparisons.
 

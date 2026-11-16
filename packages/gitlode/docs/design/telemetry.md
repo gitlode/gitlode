@@ -148,6 +148,101 @@ The profile groups observations by scope. That grouping is not execution order, 
 separate run for each scope. Two registrations of the same plugin package intentionally share its
 scope. The [scope policy](#instrumentation-scopes) defines the concrete identities.
 
+## Telemetry domains
+
+Telemetry has its own division of responsibilities across the product's source domains. This view
+groups code by its role in measurement, rather than by package or directory. For example, domain
+recorders share one role here even though their implementations live beside different operation
+owners. The product's extraction, Git, output, and plugin components are condensed into operation
+owners so the telemetry boundaries remain visible.
+
+### Responsibilities
+
+| Domain in this view                      | Owns                                                                                        | Boundary                                                                                 |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Operation owners                         | Product control flow and the points at which work starts, completes, or fails               | Use recording contracts without selecting collection implementations                     |
+| Domain recorders                         | Translate operation-specific outcomes into metrics, using instruments created in advance    | Do not execute product work or collect the run's report                                  |
+| Tracing helpers                          | Reusable span, context, and iterator lifecycle mechanics                                    | Depend on the OTel API; generic helpers do not own gitlode observation names or policies |
+| OTel API                                 | The tracing, metrics, and context contracts used for recording                              | Lets callers use enabled or no-op behavior without depending on SDK implementations      |
+| OTel SDK                                 | Providers and the tracing/metric collection machinery behind the API                        | Is selected and owned by worker execution, not by instrumented product code              |
+| gitlode telemetry contracts              | Observation vocabulary, metadata, collection policy, and the SDK-independent report model   | Share product-specific meaning across recording, collection, and presentation            |
+| Local collection and report construction | gitlode's span aggregation, metric conversion, diagnostics, and report assembly             | Retain bounded evidence and produce `ProfileReport` rather than exposing SDK objects     |
+| Runtime composition                      | Select enabled/no-op behavior, supply instrumentation, and own telemetry resource lifetimes | Connect the contracts to implementations for a worker run                                |
+| Profile presentation                     | Interpret the report for display                                                            | Consume report data and shared identifiers without SDK or collector dependencies         |
+
+### Dependencies and composition
+
+Solid arrows point from a consumer to a contract or mechanism it depends on. They include both
+type-level knowledge and runtime use; they are not a list of direct source imports. Dashed arrows
+show implementation selection or construction by runtime composition. Neither kind of arrow shows
+execution order or measurement delivery; the [observation path](#from-product-work-to-a-profile)
+and [runtime overview](telemetry-runtime.md#runtime-overview) describe those flows.
+
+```mermaid
+flowchart TB
+  subgraph Recording["Recording responsibilities"]
+    O["Operation owners"]
+    R["Domain recorders"]
+    H["Generic tracing helpers"]
+  end
+  subgraph Shared["Shared contracts"]
+    A["OTel API"]
+    C["gitlode telemetry contracts"]
+  end
+  subgraph Collection["Collection responsibilities"]
+    S["OTel SDK"]
+    L["Local collection and report construction"]
+  end
+  X["Runtime composition"]
+  V["Profile presentation"]
+
+  O --> R
+  O --> H
+  O --> A
+  O --> C
+  R --> A
+  R --> C
+  H --> A
+  S --> A
+  L --> S
+  L --> C
+  V --> C
+  X -.-> R
+  X -.-> A
+  X -.-> S
+  X -.-> L
+```
+
+The API-to-SDK distinction is central: the SDK implements the API contracts, while operation owners,
+recorders, and helpers use those contracts. Recording through an SDK-backed `Tracer` or `Meter`
+does not give its caller a dependency on SDK implementation types. The local processor and reader
+do depend on SDK extension points; presentation needs only the shared report contract. The local
+collection group includes both SDK-facing adapters and SDK-independent report logic, so its SDK
+edge does not imply that every module in the group imports the SDK.
+
+Runtime composition creates the enabled providers and collectors, supplies API objects to
+instrumented collaborators, and selects the domain recorder implementations. On the disabled path
+it supplies no-op behavior without loading the enabled backend. `WorkerTelemetrySession` owns that
+selection and finalization boundary; the SDK-dependent implementation stays behind it. The dashed
+edges summarize these responsibilities, not a single factory that constructs every object directly.
+
+The contracts node also groups several responsibilities rather than prescribing one interface for
+all consumers. A recorder reads observation metadata and timing support; a collector reads retention
+policy and report definitions; presentation reads report definitions and shared identifiers.
+gitlode-specific tracing bindings combine catalog policy with generic helpers. The generic helpers
+remain independent of that policy.
+
+The generic DAG algorithm is omitted from the operation-owner node's OTel dependencies: it exposes
+independent observation hooks, and the Git implementation supplies the telemetry binding. Likewise,
+the diagram describes instrumented implementations, not additional telemetry requirements on stable
+ports such as `GitAdapter`. These boundaries are explained below in
+[product ports and algorithms](#preserve-product-ports-and-generic-algorithm-boundaries).
+
+For the concrete placement of these responsibilities, follow
+[source and dependency boundaries](telemetry-runtime.md#source-and-dependency-boundaries).
+[Domain design](domain-design.md) remains the authority for package/domain charters and source-import
+rules. This telemetry view explains the responsibilities those source boundaries protect.
+
 ## Design choices and their trade-offs
 
 ### Use the OTel API for recording, and keep the SDK in execution

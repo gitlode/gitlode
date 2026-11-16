@@ -475,6 +475,10 @@ shutdown are isolated by `WorkerTelemetrySession`.
 
 ## Source and dependency boundaries
 
+The [telemetry domain view](telemetry.md#telemetry-domains) describes logical responsibilities and
+their dependency direction. This section maps those responsibilities to source ownership and
+package boundaries.
+
 The generic `otel-support` domain, exported from `@gitlode/internal-foundation/otel-support`, owns
 the sync, async, error, and async-iterator lifecycle mechanisms. It depends on
 `@opentelemetry/api`, not SDK packages, and contains no `gitlode.*` observation name, catalog,

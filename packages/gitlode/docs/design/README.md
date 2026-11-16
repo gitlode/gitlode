@@ -53,6 +53,7 @@ For a specific task, enter directly at the relevant document:
 
 - Reading a profile: [profile interpretation](../profiling.md).
 - Relating measurements to product work: [instrumentation](telemetry-instrumentation.md).
+- Understanding telemetry responsibilities and dependencies: [telemetry domains](telemetry.md#telemetry-domains).
 - Maintaining collection, session lifecycle, or reports: [runtime](telemetry-runtime.md).
 - Finding implementation and test routes: [development](telemetry-development.md) and
   [verification](telemetry-verification.md).

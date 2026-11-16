@@ -34,7 +34,9 @@ The application summary is printed first. A successful run may then print a Prof
 Failed runs do not display a profile. `--quiet` suppresses progress, summary, and profile output.
 If profiling cannot be initialized, extraction continues with a warning and no Profile block.
 
-Without `--profile`, gitlode does not collect a profile.
+Profiling can also be enabled by `runtime.profile` in a
+[configuration file](usage.md#configuration-file). When neither the flag nor that setting enables
+profiling, gitlode does not collect a profile.
 
 ## Generic hierarchy
 

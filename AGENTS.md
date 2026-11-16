@@ -92,10 +92,11 @@ Read:
 
 Read:
 
-1. `packages/gitlode/docs/design/telemetry.md` for instrumentation, collection, and profile-report
-   contracts
-2. `packages/gitlode/docs/design/telemetry-verification.md` for recorder, operation-owner, collector,
-   and equivalence verification
+1. `packages/gitlode/docs/design/telemetry.md` for concepts and the reading path; follow
+   `telemetry-instrumentation.md` for recording contracts and `telemetry-runtime.md` for collection
+   and profile-report contracts in the same directory
+2. `packages/gitlode/docs/design/telemetry-development.md` for change routes and
+   `packages/gitlode/docs/design/telemetry-verification.md` for the corresponding verification
 3. `packages/gitlode/docs/design/architecture.md` and `packages/gitlode/docs/design/domain-design.md`
    when instrumentation boundaries are affected
 4. `packages/gitlode/docs/contributing/build-test-release.md` for empirical comparison guidance

@@ -18,7 +18,7 @@ behavioral detail is useful.
 | Telemetry instrumentation  | [`telemetry-instrumentation.md`](telemetry-instrumentation.md)   | Product/observation mapping, recording boundaries, helpers, and catalog policy.                    |
 | Telemetry runtime          | [`telemetry-runtime.md`](telemetry-runtime.md)                   | Session, SDK composition, local collection, report, and failure isolation.                         |
 | Telemetry development      | [`telemetry-development.md`](telemetry-development.md)           | Implementation routes for operation, recorder, and collector changes.                              |
-| Telemetry verification     | [`telemetry-verification.md`](telemetry-verification.md)         | Migration fixtures, test layers, failure injection, equivalence, and verification evidence.        |
+| Telemetry verification     | [`telemetry-verification.md`](telemetry-verification.md)         | Verification goals, test layers, failure injection, equivalence, and evidence limits.              |
 | CLI                        | [`cli.md`](cli.md)                                               | Command shape, options, validation, stderr behavior, exit codes, and CLI implementation notes.     |
 | Configuration              | [`configuration.md`](configuration.md)                           | Versioned configuration shape, path resolution, precedence, and validation pipeline.               |
 | Git adapters               | [`git-adapters.md`](git-adapters.md)                             | Git adapter selection, blob-fact boundaries, `git-cli` protocols, lifecycle, and benchmarking.     |

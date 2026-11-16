@@ -5,15 +5,6 @@ gitlode extracts Git commit history from a local repository and writes it as
 ingestion into data warehouses, analytics platforms, or any system that consumes
 newline-delimited JSON.
 
-The `--profile` option collects a local diagnostic profile for successful runs and presents all
-retained signal kinds in one Scope/namespace hierarchy.
-It does not select a different extraction path. Use `--quiet` to suppress summary, progress, and
-profile presentation.
-
-On terminals with color support, report headings use background colors; values use the default
-text color. Plain output preserves the heading spacing and information. See the
-[profiling guide](profiling.md) for interpreting the report.
-
 ---
 
 ## Extraction Modes
@@ -361,10 +352,10 @@ gitlode [options] <repository-path>
 
 ### Control
 
-| Parameter   | Alias | Type    | Default | Description                                                                                                 |
-| ----------- | ----- | ------- | ------- | ----------------------------------------------------------------------------------------------------------- |
-| `--quiet`   | `-q`  | boolean | `false` | Suppress progress, summary, and profile output on stderr. Warnings and errors remain visible.               |
-| `--profile` |       | boolean | `false` | Collect and display a local Scope/namespace profile after a successful extraction. Suppressed by `--quiet`. |
+| Parameter   | Alias | Type    | Default | Description                                                                                           |
+| ----------- | ----- | ------- | ------- | ----------------------------------------------------------------------------------------------------- |
+| `--quiet`   | `-q`  | boolean | `false` | Suppress progress, summary, and profile output on stderr. Warnings and errors remain visible.         |
+| `--profile` |       | boolean | `false` | Display a local performance profile on stderr after a successful extraction. Suppressed by `--quiet`. |
 
 ### Configuration File
 
@@ -397,24 +388,20 @@ Conflict rule:
 
 ### Profiling
 
-`--profile` appends a local diagnostic profile to stderr after a successful run. Spans, counters,
-and histograms share Scope groups, with full observation names directly below each Scope.
-Signal kinds are not separate sections.
-
-Collection and lifecycle issues are placed beside the narrowest safely identified target. If report
-construction itself fails, the ordinary Profile block reports whether validated measurements could
-be supplied; this does not change extraction results, JSONL output, or exit classification.
+Profiling reports work counts and timings to help developers investigate gitlode's performance.
+It is optional and is not needed for normal extraction. Add `--profile` to an extraction command:
 
 ```bash
 gitlode --profile -r main ./my-repo
 ```
 
-This output is intended for troubleshooting unexpectedly slow runs, operational investigation, and
-development work on extraction and traversal logic. It is not needed for normal extraction
-workflows and is suppressed by `--quiet`.
+Profiling can also be enabled by `runtime.profile` in a [configuration file](#configuration-file).
+After a successful run, the profile appears on stderr following the normal summary. Failed runs
+do not display it, and `--quiet` suppresses it. Profiling does not change the extracted JSONL data.
+If profiling cannot initialize, extraction continues with a warning and no profile.
 
-For the output format, span names, and `walk_commits` diagnostic details, see
-[Profiling Guide](profiling.md).
+Use the [profiling guide](profiling.md) to read the results and their limitations. It also leads
+to the developer documentation when you need to investigate or change the measured code.
 
 ### Mutual exclusion rules
 

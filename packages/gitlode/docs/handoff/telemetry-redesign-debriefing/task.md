@@ -40,6 +40,8 @@ O-N 差分は補助資料として利用し、分析の評価基準や最終成�
 
 ## Current State
 
+2026-11-16 Humanはtelemetry-verification.mdを`213807d`まで確認し完了を承認。B各文書の個別レビューは一巡。現在はAの最小限の利用案内とA/B横断整合・導線の仕上げを行う。usage/READMEの旧説明を整理し、profilingの設定ファイルによる有効化の記述を補正。Cの候補整理・軽微なリファクタリング判断、Dは後続であり、debriefing全体の完了ではない。
+
 2026-11-12 Humanはtelemetry-development.mdを`4330e08`まで確認し完了を承認。現在の共同編集単位はtelemetry-verification.md。既存詳細ケースを保持し、検証目的・層ごとの証拠と限界・具体例・読書経路を補う。移行専用の表現は現行の継続検証として整理。独立レビュー後にHumanへ提示し、A/C/Dや全体完了へはまだ進まない。
 
 2026-11-11 Humanはprofiling.mdを`93cbd7c`まで確認し完了を承認。現在の共同編集単位はtelemetry-development.md。主機能変更（output write/generator）、観測変更（catalog/metadata/owner/composition）、collector/report変更と検証選択を具体的な保守経路として拡充する。仕様は既存instrumentation/runtime/catalogへ参照。草案照合後にHumanレビューへ提示し、verification以降は後続とする。

@@ -71,6 +71,9 @@ When changing behavior, update the documentation for every affected audience:
 Product work starts with the [architecture overview](design/architecture.md). Continue to
 [execution flow](design/execution-flow.md) for the actual processing sequence and control, or
 [domain ownership](design/domain-design.md) for package boundaries. Use
-[build/test guidance](contributing/build-test-release.md) for validation. Telemetry work starts with
-[recording/collection contracts](design/telemetry.md) and [verification](design/telemetry-verification.md).
+[build/test guidance](contributing/build-test-release.md) for validation. To understand telemetry,
+start with [concepts and design](design/telemetry.md), then follow its reading path. To change it,
+use the [development guide](design/telemetry-development.md) and
+[verification guide](design/telemetry-verification.md). To read a profile, start directly with the
+[profiling guide](profiling.md); it does not require prior telemetry knowledge.
 Empirical comparisons follow the [contributor guidance](contributing/build-test-release.md#empirical-comparisons).

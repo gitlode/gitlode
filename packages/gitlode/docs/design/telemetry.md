@@ -203,6 +203,7 @@ flowchart TB
   R --> A
   R --> C
   H --> A
+  C -->|configured tracing bindings| H
   S --> A
   L --> S
   L --> C

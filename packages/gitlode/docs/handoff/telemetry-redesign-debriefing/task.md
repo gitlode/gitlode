@@ -86,6 +86,8 @@ B入口初稿は`94f815e`で保存。[独立レビュー](assignment-output-conc
 
 ## Open Items
 
+2026-11-16追加domain view: telemetry.mdの基本概念後にTelemetry domainsを追加。論理責務表とMermaid依存図（実線=利用依存、破線=選択/構築）でAPI/SDK/recorders/helpers/contracts/collection/composition/presentationを説明。production側はownerへ集約し、DAG/port境界を補足。runtimeのsource配置節とdesign indexから接続。[独立レビュー](assignment-telemetry-domain-view-review.md)に必須補正なし。configured binding→generic helperの辺を補う任意提案をsource照合して採用。87リンクと書式を確認、Mermaid実レンダリング・製品テストは未実施。追加要望のHuman確認待ちでCは未着手。
+
 2026-11-16 A/B仕上げ草案`dc54805`は[横断レビュー](assignment-output-ab-consistency-review.md)で必須補正なし。runtimeのrequested modeにもCLI/config両経路を明示する任意補正を採用。Trunkは設定解決のORをsource照合し、9文書256リンクと正本文書からのtelemetry/profile参照131件（重複あり）、format:write/checkを確認。usageの最小案内・README/AGENTS導線・有効化説明の補正が今回のHuman確認対象。製品コード変更・テスト・測定なし。確認後はCの候補構成と軽微なリファクタリングの扱いを共同検討し、Dは独立した後続段階とする。
 
 2026-11-12 verification草案`3193163`は[独立レビュー](assignment-output-verification-guide-review.md)で必須補正なし。Trunkでも差分と代表テスト・CIを静的確認し、recorder構成の実検証先execute-run.test.tsへの直接リンクを補う任意提案を採用。既存詳細保証を保持し、30リンク/anchorとformat:write/checkを確認。製品テスト再実行・測定は行っていない。現在はtelemetry-verification.mdのHumanレビュー待ちで、B全体の完成とはしていない。

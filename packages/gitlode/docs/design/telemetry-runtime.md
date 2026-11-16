@@ -218,10 +218,10 @@ The two requested modes are:
 
 - profiling disabled, using no-op OpenTelemetry behavior and no-op
   [domain recorders](telemetry.md#domain-recorders-connect-operations-to-metrics); and
-- `--profile` enabled, using gitlode-owned local providers, processor, and reader.
+- profiling enabled, using gitlode-owned local providers, processor, and reader.
 
-`--profile` selects collection, not a different observation catalog or a detailed span mode. It
-does not resurrect high-frequency spans.
+Either `--profile` or configuration `runtime.profile` enables collection. Enabling profiling uses
+the same observation catalog; it does not select a detailed per-item span mode.
 
 The worker finalizes telemetry on success, typed application failure, and unexpected runtime
 failure. Presentation uses a success-only profile UX: a failed

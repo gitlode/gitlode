@@ -31,4 +31,16 @@ Trunk will send the resulting draft for a final focused check before disposing o
 
 ## Result
 
-Pending.
+Independent read-only review at `def15a5` confirmed that the former grouping mixed recording
+participation with shared foundations. Trunk separated product-specific recording, shared gitlode
+support, external OpenTelemetry, and application runtime/presentation. Shared contracts retain
+their product-specific contract style; helpers retain the generic foundation style.
+
+Source checks covered generic otel-support, configured telemetry bindings, worker session/no-op
+selection, and SDK-independent report construction. Runtime-to-API now denotes dependency rather
+than construction; runtime-to-contracts is explicit, and SDK/collector construction is enabled-only.
+The SDK-to-API implementation edge and collector-to-SDK extension dependency remain distinct.
+
+Final independent review found no material issues. Its wording clarification about modules
+represented by the local collection node was applied. Review was read-only with no Branch commit,
+tests, or measurements. Trunk checked the actual diff; Human acceptance remains pending.

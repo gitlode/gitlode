@@ -178,34 +178,44 @@ rectangles application boundaries, and gray hexagons generic foundations. Operat
 domain recorders are classified by their control-flow and recording-policy roles in this view;
 their source implementations remain distributed across product domains.
 
+Subgraphs distinguish product-specific recording, shared gitlode support, the external OTel
+framework, and application runtime/presentation. Sharing does not imply generic behavior:
+telemetry contracts contain gitlode-specific vocabulary and policy, while generic tracing helpers
+remain independent of them. The node styles preserve that distinction within the shared group.
+Groups are explanatory, not packages, execution threads, or permission to depend on every member.
+For example, presentation runs on the main thread while collection runs in the worker.
+
 Arrow styles also follow the focused dependency view in that document:
 
 - solid arrows point from a consumer to a contract or mechanism it depends on;
 - dashed arrows point from an implementation to the contract it implements; and
 - thick arrows show runtime composition selecting or constructing the target.
 
-Dependencies include both type-level knowledge and runtime use; this is not a list of direct source
-imports. Arrows do not show execution order or measurement delivery. The
+Dependencies include both type-level knowledge and runtime use. The diagram shows the principal
+telemetry boundaries, not every dependency or direct source import. Arrows do not show execution
+order or measurement delivery. The
 [observation path](#from-product-work-to-a-profile) and
 [runtime overview](telemetry-runtime.md#runtime-overview) describe those flows.
 
 ```mermaid
 flowchart TB
-  subgraph Recording["Recording responsibilities"]
+  subgraph Recording["Product-specific recording"]
     O("Operation owners")
     R("Domain recorders")
+  end
+  subgraph Application["Application runtime and presentation"]
+    X("Runtime composition")
+    L[["Local collection and report construction"]]
+    V["Profile presentation"]
+  end
+  subgraph Shared["Shared gitlode support"]
+    C(["gitlode telemetry contracts"])
     H{{"Generic tracing helpers"}}
   end
-  subgraph Shared["Shared contracts"]
+  subgraph OTel["OpenTelemetry"]
     A(["OTel API"])
-    C(["gitlode telemetry contracts"])
-  end
-  subgraph Collection["Collection responsibilities"]
     S[["OTel SDK"]]
-    L[["Local collection and report construction"]]
   end
-  X("Runtime composition")
-  V["Profile presentation"]
 
   classDef contract fill:#dbeafe,stroke:#2563eb,color:#172554
   classDef implementation fill:#ffedd5,stroke:#ea580c,color:#431407
@@ -232,17 +242,18 @@ flowchart TB
   L --> C
   V --> C
   X ==> R
-  X ==> A
-  X ==> S
-  X ==> L
+  X --> A
+  X --> C
+  X ==>|enabled| S
+  X ==>|enabled| L
 ```
 
 The API-to-SDK distinction is central: the SDK implements the API contracts, while operation owners,
 recorders, and helpers use those contracts. Recording through an SDK-backed `Tracer` or `Meter`
 does not give its caller a dependency on SDK implementation types. The local processor and reader
 do depend on SDK extension points; presentation needs only the shared report contract. The local
-collection group includes both SDK-facing adapters and SDK-independent report logic, so its SDK
-edge does not imply that every module in the group imports the SDK.
+collection node includes both SDK-facing adapters and SDK-independent report logic, so its SDK
+edge does not imply that every module represented by that node imports the SDK.
 
 Runtime composition creates the enabled providers and collectors, supplies API objects to
 instrumented collaborators, and selects the domain recorder implementations. On the disabled path

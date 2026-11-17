@@ -40,6 +40,8 @@ O-N 差分は補助資料として利用し、分析の評価基準や最終成�
 
 ## Current State
 
+Humanはtelemetry domain図の修正を含むA/Bの整備完了を宣言し、Cの進め方を承認。現在はC第1段階の[候補一覧](c-candidate-inventory.md)を共同確認する段階。診断3件・保守性6件と、継承する設計判断2件を整理した。採否・優先順位・handoff分割・軽微修正の実施は未決定。以下のA/B編集経緯は過去の記録として保持する。
+
 2026-11-16 Humanはusageを含むA/Bを完了と判断。Cへ進む前の追加要望としてtelemetry視点のdomain designを整備する。telemetry.mdの基本概念後に論理責務と依存方向の図・表を追加し、package/directory配置の正本はdomain-design/runtimeに維持する。追加分の確認後にCへ進む。
 
 2026-11-16 Humanはtelemetry-verification.mdを`213807d`まで確認し完了を承認。B各文書の個別レビューは一巡。現在はAの最小限の利用案内とA/B横断整合・導線の仕上げを行う。usage/READMEの旧説明を整理し、profilingの設定ファイルによる有効化の記述を補正。Cの候補整理・軽微なリファクタリング判断、Dは後続であり、debriefing全体の完了ではない。
@@ -85,6 +87,8 @@ Humanは用語補正`ff2a313`を含むtelemetry.mdを現段階で完成と判断
 B入口初稿は`94f815e`で保存。[独立レビュー](assignment-output-concepts-review.md)で重大な不一致なし。verificationの正本案内とDAG hooksの説明精度を補正。既存契約の移設保持、リンク/anchor、format:write/checkを確認。Branchはread-onlyで変更なし。Humanの入口本文レビュー待ち。製品テスト・性能測定は未実施。
 
 ## Open Items
+
+Cの次の確認対象は[候補の全体像](c-candidate-inventory.md)。不足・重複・目的・軽微修正候補の仕分けを確認後、第2段階で残す単位と扱いを決める。個別handoff草案と実装にはまだ進まない。A/B追加図のHuman確認待ちは解消済み。
 
 2026-11-17 domain図のgrouping補正: [独立レビュー](assignment-telemetry-grouping-review.md)とコード照合を行い、product固有の記録／gitlode共有支援／外部OTel／application runtime・presentationの4区分へ整理。sharedとgenericの違いは既存styleで維持し、groupがpackage・thread・import許可を意味しないことを説明。runtimeからAPI/contractsへの依存とenabled時のSDK/collector構築を区別。最終独立レビューに重大な指摘なし。Human確認待ちでCは引き続き未着手。
 

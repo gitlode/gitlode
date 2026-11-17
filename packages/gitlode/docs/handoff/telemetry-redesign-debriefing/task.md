@@ -40,6 +40,8 @@ O-N 差分は補助資料として利用し、分析の評価基準や最終成�
 
 ## Current State
 
+HumanはC候補一覧と軽微修正の仕分けを受入済み。現在は第2段階の[文書単位・共同作業順](c-work-plan.md)を提示する段階。C6/C7の具体的な小修正を最初の編集単位とし、C4はruntime表現も含む判断を将来の保守性handoffへ残す提案。製品コード変更と個別handoff本文作成は未着手。
+
 Humanはtelemetry domain図の修正を含むA/Bの整備完了を宣言し、Cの進め方を承認。現在はC第1段階の[候補一覧](c-candidate-inventory.md)を共同確認する段階。診断3件・保守性6件と、継承する設計判断2件を整理した。採否・優先順位・handoff分割・軽微修正の実施は未決定。以下のA/B編集経緯は過去の記録として保持する。
 
 2026-11-16 Humanはusageを含むA/Bを完了と判断。Cへ進む前の追加要望としてtelemetry視点のdomain designを整備する。telemetry.mdの基本概念後に論理責務と依存方向の図・表を追加し、package/directory配置の正本はdomain-design/runtimeに維持する。追加分の確認後にCへ進む。
@@ -87,6 +89,8 @@ Humanは用語補正`ff2a313`を含むtelemetry.mdを現段階で完成と判断
 B入口初稿は`94f815e`で保存。[独立レビュー](assignment-output-concepts-review.md)で重大な不一致なし。verificationの正本案内とDAG hooksの説明精度を補正。既存契約の移設保持、リンク/anchor、format:write/checkを確認。Branchはread-onlyで変更なし。Humanの入口本文レビュー待ち。製品テスト・性能測定は未実施。
 
 ## Open Items
+
+現在の確認対象は[C整備計画](c-work-plan.md)の文書単位と順序。第1段階の候補一覧の確認待ちは解消済み。次の共同作業単位としてC6/C7を提案する。
 
 Cの次の確認対象は[候補の全体像](c-candidate-inventory.md)。不足・重複・目的・軽微修正候補の仕分けを確認後、第2段階で残す単位と扱いを決める。個別handoff草案と実装にはまだ進まない。A/B追加図のHuman確認待ちは解消済み。
 

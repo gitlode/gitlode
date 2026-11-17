@@ -86,6 +86,8 @@ B入口初稿は`94f815e`で保存。[独立レビュー](assignment-output-conc
 
 ## Open Items
 
+2026-11-17 domain図のstyle補正: Human要望に基づきdomain-designの5分類の色と形を適用。contracts=青stadium、SDK/local collection=橙subroutine、owner/recorder/composition=緑rounded、presentation=紫rectangle、generic helper=灰hexagon。新分類は不要と判断。focused dependency図と凡例を揃え、compositionは太線、SDKによるAPI実装は破線へ変更。論理責務の分類とsource配置の違いを説明。今回の限定調整はTrunkで確認し、新規Branchは設けない。
+
 2026-11-16追加domain view: telemetry.mdの基本概念後にTelemetry domainsを追加。論理責務表とMermaid依存図（実線=利用依存、破線=選択/構築）でAPI/SDK/recorders/helpers/contracts/collection/composition/presentationを説明。production側はownerへ集約し、DAG/port境界を補足。runtimeのsource配置節とdesign indexから接続。[独立レビュー](assignment-telemetry-domain-view-review.md)に必須補正なし。configured binding→generic helperの辺を補う任意提案をsource照合して採用。87リンクと書式を確認、Mermaid実レンダリング・製品テストは未実施。追加要望のHuman確認待ちでCは未着手。
 
 2026-11-16 A/B仕上げ草案`dc54805`は[横断レビュー](assignment-output-ab-consistency-review.md)で必須補正なし。runtimeのrequested modeにもCLI/config両経路を明示する任意補正を採用。Trunkは設定解決のORをsource照合し、9文書256リンクと正本文書からのtelemetry/profile参照131件（重複あり）、format:write/checkを確認。usageの最小案内・README/AGENTS導線・有効化説明の補正が今回のHuman確認対象。製品コード変更・テスト・測定なし。確認後はCの候補構成と軽微なリファクタリングの扱いを共同検討し、Dは独立した後続段階とする。

@@ -172,29 +172,52 @@ owners so the telemetry boundaries remain visible.
 
 ### Dependencies and composition
 
-Solid arrows point from a consumer to a contract or mechanism it depends on. They include both
-type-level knowledge and runtime use; they are not a list of direct source imports. Dashed arrows
-show implementation selection or construction by runtime composition. Neither kind of arrow shows
-execution order or measurement delivery; the [observation path](#from-product-work-to-a-profile)
-and [runtime overview](telemetry-runtime.md#runtime-overview) describe those flows.
+Node colors and shapes follow [domain design](domain-design.md): blue stadiums represent contracts,
+orange subroutine boxes implementations, green rounded rectangles policy or orchestration, purple
+rectangles application boundaries, and gray hexagons generic foundations. Operation owners and
+domain recorders are classified by their control-flow and recording-policy roles in this view;
+their source implementations remain distributed across product domains.
+
+Arrow styles also follow the focused dependency view in that document:
+
+- solid arrows point from a consumer to a contract or mechanism it depends on;
+- dashed arrows point from an implementation to the contract it implements; and
+- thick arrows show runtime composition selecting or constructing the target.
+
+Dependencies include both type-level knowledge and runtime use; this is not a list of direct source
+imports. Arrows do not show execution order or measurement delivery. The
+[observation path](#from-product-work-to-a-profile) and
+[runtime overview](telemetry-runtime.md#runtime-overview) describe those flows.
 
 ```mermaid
 flowchart TB
   subgraph Recording["Recording responsibilities"]
-    O["Operation owners"]
-    R["Domain recorders"]
-    H["Generic tracing helpers"]
+    O("Operation owners")
+    R("Domain recorders")
+    H{{"Generic tracing helpers"}}
   end
   subgraph Shared["Shared contracts"]
-    A["OTel API"]
-    C["gitlode telemetry contracts"]
+    A(["OTel API"])
+    C(["gitlode telemetry contracts"])
   end
   subgraph Collection["Collection responsibilities"]
-    S["OTel SDK"]
-    L["Local collection and report construction"]
+    S[["OTel SDK"]]
+    L[["Local collection and report construction"]]
   end
-  X["Runtime composition"]
+  X("Runtime composition")
   V["Profile presentation"]
+
+  classDef contract fill:#dbeafe,stroke:#2563eb,color:#172554
+  classDef implementation fill:#ffedd5,stroke:#ea580c,color:#431407
+  classDef policy fill:#dcfce7,stroke:#16a34a,color:#052e16
+  classDef boundary fill:#f3e8ff,stroke:#9333ea,color:#3b0764
+  classDef foundation fill:#f3f4f6,stroke:#6b7280,color:#111827
+
+  class A,C contract
+  class S,L implementation
+  class O,R,X policy
+  class V boundary
+  class H foundation
 
   O --> R
   O --> H
@@ -204,14 +227,14 @@ flowchart TB
   R --> C
   H --> A
   C -->|configured tracing bindings| H
-  S --> A
+  S -.-> A
   L --> S
   L --> C
   V --> C
-  X -.-> R
-  X -.-> A
-  X -.-> S
-  X -.-> L
+  X ==> R
+  X ==> A
+  X ==> S
+  X ==> L
 ```
 
 The API-to-SDK distinction is central: the SDK implements the API contracts, while operation owners,
@@ -224,7 +247,7 @@ edge does not imply that every module in the group imports the SDK.
 Runtime composition creates the enabled providers and collectors, supplies API objects to
 instrumented collaborators, and selects the domain recorder implementations. On the disabled path
 it supplies no-op behavior without loading the enabled backend. `WorkerTelemetrySession` owns that
-selection and finalization boundary; the SDK-dependent implementation stays behind it. The dashed
+selection and finalization boundary; the SDK-dependent implementation stays behind it. The thick
 edges summarize these responsibilities, not a single factory that constructs every object directly.
 
 The contracts node also groups several responsibilities rather than prescribing one interface for

@@ -40,6 +40,8 @@ O-N 差分は補助資料として利用し、分析の評価基準や最終成�
 
 ## Current State
 
+HumanはC4/C6/C7の完成差分を受入済み。現在の共同編集単位はC1の[span集約handoff](follow-up-span-aggregation.md)。診断の問い、現行の情報損失、選択肢、維持すべき契約、着手時の判断と検証を整理する。方式採用・開発着手・リリース予定は決めない。
+
 2026-11-18: HumanはC4を今回のリファクタリングへ加える判断を承認。他の仕分けは維持。現在の共同編集単位はC4/C6/C7の実装修正と検証・独立レビュー。C4の将来送りという旧提案は撤回し、以後の保守性handoffはC5/C8/C9を対象とする。
 
 HumanはC候補一覧と軽微修正の仕分けを受入済み。現在は第2段階の[文書単位・共同作業順](c-work-plan.md)を提示する段階。C6/C7の具体的な小修正を最初の編集単位とし、C4はruntime表現も含む判断を将来の保守性handoffへ残す提案。製品コード変更と個別handoff本文作成は未着手。
@@ -91,6 +93,8 @@ Humanは用語補正`ff2a313`を含むtelemetry.mdを現段階で完成と判断
 B入口初稿は`94f815e`で保存。[独立レビュー](assignment-output-concepts-review.md)で重大な不一致なし。verificationの正本案内とDAG hooksの説明精度を補正。既存契約の移設保持、リンク/anchor、format:write/checkを確認。Branchはread-onlyで変更なし。Humanの入口本文レビュー待ち。製品テスト・性能測定は未実施。
 
 ## Open Items
+
+C4/C6/C7のHuman確認待ちは解消済み。C1のhandoffを独立レビュー後にHumanへ提示し、その確認後にC2へ進む。
 
 C4/C6/C7の実装修正`6b98b8d`は[独立レビュー](assignment-small-refactor-review.md)で必須補正なし。現在は完成差分のHuman確認待ち。確認後の共同編集単位はC1のspan集約handoffであり、まだ着手していない。型・runtime契約と計測の意味を維持し、性能改善量は主張しない。
 

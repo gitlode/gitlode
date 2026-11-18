@@ -1,5 +1,7 @@
-const timingTokenBrand: unique symbol = Symbol("timingToken");
-export type TimingToken = { readonly [timingTokenBrand]: true };
+import type { Brand } from "@gitlode/internal-foundation/type-utils";
+
+declare const timingTokenBrand: unique symbol;
+export type TimingToken = Brand<object, typeof timingTokenBrand>;
 interface MutableTimingToken extends TimingToken {
   startMilliseconds: number | null;
   completed: boolean;
@@ -11,7 +13,7 @@ export interface MonotonicTiming {
   start(enabled: boolean): TimingToken;
   complete(token: TimingToken): TimingCompletion;
 }
-const NOOP_TOKEN = Object.freeze({ [timingTokenBrand]: true }) as TimingToken;
+const NOOP_TOKEN = Object.freeze({}) as TimingToken;
 const ALREADY_COMPLETED = Object.freeze({ firstCompletion: false }) as TimingCompletion;
 export function createMonotonicTiming(
   clock: () => number = () => performance.now(),
@@ -26,7 +28,7 @@ export function createMonotonicTiming(
       } catch {
         // Clock failure makes only the duration unavailable; the token remains enabled.
       }
-      return { [timingTokenBrand]: true, startMilliseconds, completed: false };
+      return { startMilliseconds, completed: false } as MutableTimingToken;
     },
     complete(token) {
       if (token === NOOP_TOKEN) return ALREADY_COMPLETED;

@@ -186,11 +186,13 @@ async function withSetupAsyncSpan<T>(
   }
 }
 
+type Synchronous<T> = T extends PromiseLike<unknown> ? never : T;
+
 function withSetupSpan<T>(
   tracer: Tracer,
   name: string,
   parentContext: Context,
-  callback: (span: Span) => T,
+  callback: (span: Span) => Synchronous<T>,
 ): T {
   const span = tracer.startSpan(name, undefined, parentContext);
   try {

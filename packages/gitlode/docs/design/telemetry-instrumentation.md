@@ -599,8 +599,10 @@ is available, using that metric's bounded outcome set. Validation that prevents 
 starting does not create a duration observation unless the catalog explicitly defines the skip as an
 attempted operation.
 
-Domain recorders own opaque timing tokens. Their shared completion result distinguishes terminal
-ownership from duration availability:
+Domain recorders own opaque timing tokens. `TimingToken` uses the shared `Brand` type with a unique
+type-only identity; there is no runtime brand property. Completion relies on the shared no-op
+object's identity and the enabled token's private state. Their shared completion result distinguishes
+terminal ownership from duration availability:
 
 ```ts
 type TimingCompletion =

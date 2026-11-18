@@ -92,6 +92,8 @@ B入口初稿は`94f815e`で保存。[独立レビュー](assignment-output-conc
 
 ## Open Items
 
+C4/C6/C7の実装修正`6b98b8d`は[独立レビュー](assignment-small-refactor-review.md)で必須補正なし。現在は完成差分のHuman確認待ち。確認後の共同編集単位はC1のspan集約handoffであり、まだ着手していない。型・runtime契約と計測の意味を維持し、性能改善量は主張しない。
+
 現在の確認対象は[C整備計画](c-work-plan.md)の文書単位と順序。第1段階の候補一覧の確認待ちは解消済み。次の共同作業単位としてC6/C7を提案する。
 
 Cの次の確認対象は[候補の全体像](c-candidate-inventory.md)。不足・重複・目的・軽微修正候補の仕分けを確認後、第2段階で残す単位と扱いを決める。個別handoff草案と実装にはまだ進まない。A/B追加図のHuman確認待ちは解消済み。

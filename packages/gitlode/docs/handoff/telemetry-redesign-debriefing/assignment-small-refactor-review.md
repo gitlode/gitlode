@@ -26,4 +26,17 @@ installed TypeScript, so verification uses its CLI instead.
 
 ## Result
 
-Pending independent review. Human acceptance of the completed changes remains separate.
+Independent review of `8c2a696..6b98b8d` found no mandatory or optional corrections. Source review
+confirmed type opacity, no-op freeze/identity and completion/clock semantics, unchanged setup helper
+control flow, and recorder creation/recording order. The synchronous constraint is a static guard,
+not runtime validation against `any` or assertions. Branch performed static review only; it did not
+repeat Trunk's build/tests/probe and made no changes or commits.
+
+Trunk's development and release builds, 99 related tests, positive/negative CLI type probe, and lint
+passed. Release-boundary checks are included in the release build. Packed metadata validation
+passed after retrying with access to the npm cache (initial sandbox attempt failed with EPERM).
+Installed-package verification also passed after the same retry: CLI, worker, both Git adapters,
+line diff, dynamic plugin, schema, TypeScript consumer, and missing-enabled-asset sensitivity.
+Repository formatting checks passed. Review worktree was clean and is removed after acceptance by
+Trunk; its branch contains only the reviewed Trunk checkpoint.
+Human acceptance of the completed changes remains separate. No performance improvement is claimed.

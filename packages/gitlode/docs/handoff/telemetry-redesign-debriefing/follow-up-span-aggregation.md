@@ -26,7 +26,7 @@ Two related questions illustrate the gap:
 | Developer's question                                                                                     | Available evidence and missing association                                                                                                                                                                                                                                    |
 | -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Are commit walks with exclusion, or a particular completion outcome, responsible for the long durations? | Walk spans carry these attributes, but summaries do not connect their values or combinations to duration. Counts for a retained value do not establish that those operations were slow.                                                                                       |
-| Is shared `resolveRef` work expensive during access validation, range resolution, or traversal planning? | These callers use the same operation under different enclosing contexts. The local aggregate for `gitlode.git.ref.resolve` does not retain the caller relationship. Outer spans still help locate broad phases, but do not reconstruct per-use costs of the shared operation. |
+| Is shared `resolveRef` work expensive during access validation, range resolution, or traversal planning? | These callers use the same operation under different enclosing contexts. The local aggregate for `gitlode.git.resolve_ref` does not retain the caller relationship. Outer spans still help locate broad phases, but do not reconstruct per-use costs of the shared operation. |
 
 These are diagnostic questions supported by code structure, not measured incidents. Existing
 metrics can already distinguish some operations by typed attribute sets, and outer spans provide
@@ -78,7 +78,8 @@ merely because they are available.
   Current numeric limits are documented in [retention limits](../../design/telemetry-runtime.md#retention-limits);
   changing them requires a reason, not an automatic proportional increase.
 - Preserve failure isolation and truthful partial/unavailable reporting. Truncation, rejected
-  dimensions, missing attributes, and invalid durations must not silently appear as complete data.
+  dimensions, missing required attributes, collection losses, and invalid durations must not silently
+  appear as complete data. Distinguish those losses from the valid absence of a conditional attribute.
   Preserve the distinction between calls and valid duration contributions when computing averages.
 - Keep scope/version identity, typed attribute values, deterministic report ordering, and useful
   cross-run interpretation. If grouping changes report or display contracts, update their consumers
@@ -119,11 +120,11 @@ for preparing this handoff.
 
 ## Implementation entry points
 
-| Area                                      | Start here                                                                                                                                                                  |
-| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Area                                      | Start here                                                                                                                                                                        |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Aggregation, attribute reducers, overflow | [LocalSpanProcessor](../../../src/execution/telemetry/local-span-processor.ts), [bounded retention](../../../src/execution/telemetry/bounded-retention.ts)                        |
-| Observation dimensions and policy         | [Span catalog](../../design/telemetry-catalog/spans.yaml), [attribute catalog](../../design/telemetry-catalog/attributes.yaml)                                              |
-| Report contract and assembly              | [Runtime report contract](../../design/telemetry-runtime.md#profile-report-and-presentation), [report builder](../../../src/execution/telemetry/profile-report-builder.ts)     |
+| Observation dimensions and policy         | [Span catalog](../../design/telemetry-catalog/spans.yaml), [attribute catalog](../../design/telemetry-catalog/attributes.yaml)                                                    |
+| Report contract and assembly              | [Runtime report contract](../../design/telemetry-runtime.md#profile-report-and-presentation), [report builder](../../../src/execution/telemetry/profile-report-builder.ts)        |
 | Consumer interpretation                   | [Profile data](../../../src/presentation/reporting/profile-data.ts), [profile values](../../../src/presentation/reporting/profile-values.ts), [profile guide](../../profiling.md) |
 | Existing collection verification          | [Local collection tests](../../../test/telemetry/local-collection.test.ts), [report primitive tests](../../../test/telemetry/profile-report-primitives.test.ts)                   |
 

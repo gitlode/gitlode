@@ -11,6 +11,7 @@
     "packages/plugin-assay-metrics",
     "packages/plugin-conventional-commits",
     "packages/plugin-custom-field",
+    "packages/plugin-file-category",
     "packages/plugin-file-type",
     "packages/plugin-identity-profile",
     "tests/system"

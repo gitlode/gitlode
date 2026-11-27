@@ -463,6 +463,25 @@
           ]
         },
         {
+          "name": "plugin-file-category",
+          "pattern": "packages/plugin-file-category/src/**",
+          "allow": [
+            "packages/plugin-file-category/src/**",
+            "packages/gitlode/dist/plugin-api.d.ts",
+            "packages/gitlode/dist/plugin-api.js"
+          ]
+        },
+        {
+          "name": "plugin-file-category-tests",
+          "pattern": "packages/plugin-file-category/test/**",
+          "allow": [
+            "packages/plugin-file-category/src/**",
+            "packages/plugin-file-category/test/**",
+            "packages/gitlode/dist/plugin-api.d.ts",
+            "packages/gitlode/dist/plugin-api.js"
+          ]
+        },
+        {
           "name": "plugin-file-type",
           "pattern": "packages/plugin-file-type/src/**",
           "allow": [
@@ -553,6 +572,8 @@
           "packages/plugin-conventional-commits/test/**",
           "packages/plugin-custom-field/src/index.ts",
           "packages/plugin-custom-field/test/**",
+          "packages/plugin-file-category/src/index.ts",
+          "packages/plugin-file-category/test/**",
           "packages/plugin-file-type/src/index.ts",
           "packages/plugin-file-type/test/**",
           "packages/plugin-identity-profile/src/index.ts",
@@ -773,6 +794,30 @@
     },
     {
       "path": "packages/plugin-custom-field",
+      "followMonorepoPackages": false,
+      "prodEntryPoints": ["src/index.ts"],
+      "devEntryPoints": ["test/**", "vitest.config.ts"],
+      "circularImportsDetection": {
+        "ignoreTypeImports": false
+      },
+      "orphanFilesDetection": {
+        "graphExclude": ["../../**/dist/**"]
+      },
+      "unusedExportsDetection": {
+        "graphExclude": ["../../**/dist/**"]
+      },
+      "unusedNodeModulesDetection": {
+        "excludeModules": ["@vitest/coverage-v8", "gitlode"],
+        "pkgJsonFieldsWithBinaries": ["scripts"]
+      },
+      "missingNodeModulesDetection": true,
+      "devDepsUsageOnProdDetection": {
+        "ignoreTypeImports": true
+      },
+      "unresolvedImportsDetection": true
+    },
+    {
+      "path": "packages/plugin-file-category",
       "followMonorepoPackages": false,
       "prodEntryPoints": ["src/index.ts"],
       "devEntryPoints": ["test/**", "vitest.config.ts"],

@@ -12,6 +12,7 @@ export default defineConfig({
       "./packages/plugin-assay-metrics/vitest.config.ts",
       "./packages/plugin-conventional-commits/vitest.config.ts",
       "./packages/plugin-custom-field/vitest.config.ts",
+      "./packages/plugin-file-category/vitest.config.ts",
       "./packages/plugin-file-type/vitest.config.ts",
       "./packages/plugin-identity-profile/vitest.config.ts",
     ],

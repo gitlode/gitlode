@@ -7,9 +7,9 @@ The current local profile retains span totals and attribute summaries, but loses
 needed for some of those questions. This handoff describes that improvement opportunity and the
 decisions needed to start future development.
 
-This is C1 of the telemetry redesign debriefing, based on the v0.13.0 implementation reviewed in
-[the diagnostic analysis](phase2-diagnosis.md). It is a handoff draft for Human review, not an
-approved aggregation design, scheduled release, or requirement to reopen v0.13.0 development.
+The maintainer accepted this handoff as C1 of the telemetry redesign debriefing. It draws on
+[the diagnostic analysis](phase2-diagnosis.md#d2-span-context) of the v0.13.0 implementation.
+Whether to change aggregation, which approach to use, and when to ship remain open.
 No new performance measurements establish the frequency or practical cost of this limitation.
 The current contract remains in the [runtime design](../../design/telemetry-runtime.md#span-aggregation).
 

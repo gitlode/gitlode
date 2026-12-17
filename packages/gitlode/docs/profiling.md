@@ -229,7 +229,7 @@ boundaries; use additional targeted evidence if the remaining distinction matter
 The local report retains aggregates rather than individual operations. Span attribute summaries
 and duration totals are accumulated separately. A retained attribute value or frequency cannot
 identify which invocation was slow, and two attribute summaries do not establish which values
-occurred together. For example, a shared `gitlode.git.ref.resolve` aggregate cannot be divided
+occurred together. For example, a shared `gitlode.git.resolve_ref` aggregate cannot be divided
 into setup and planning costs from its parent relationships, because those relationships are not
 retained in the report.
 

@@ -1,94 +1,59 @@
-# 2nd 分析: 通常コードレビュー
+# 2nd 分析の根拠　実行結果と計測結果
 
-## 要約
+NEW `90512564d76490088ecc99da7596128df1c45a2c` の代表経路を対象にした静的レビューから、
+[候補一覧](c-candidate-inventory.md)の C3 と保守性の検討に関係する根拠を抜粋した。
+リンクは現在の checkout への入口。以下の分析時に製品テストや性能測定は行っていない。
 
-NEW (`90512564d76490088ecc99da7596128df1c45a2c`) の代表経路を静的に確認した範囲では、telemetry により抽出結果や application error が変わる重大な実装誤り、大きな責務配置の破綻は確定しなかった。これは全経路の無欠陥証明でも、性能影響の合格判定でもない。
+## R1 Failure isolation
 
-実装は、operation owner が観測の意味と記録時点を決め、recorder が API instrument と計時を扱い、execution が SDK lifecycle と report 化を担当する構造で概ね説明できる。通常の主機能改修に collector の内部知識を毎回要求する構造ではない。一方、計装の追加には catalog、metadata、owner、recorder、検証の整合が必要であり、この保守作業の導線を B 文書に明示する価値がある。
+[worker session](../../../src/execution/telemetry/worker-telemetry-session.ts) は無効時に API の no-op を選び、
+enabled module の import や backend 初期化の失敗を no-op と警告に変換する。
+`finalize` は最初の promise と application result を保持する。
+[enabled backend](../../../src/execution/telemetry/enabled-worker-telemetry.ts) は
+root 終了、flush、snapshot、collect、report 構築、shutdown を段階的に処理し、report 構築失敗時には fallback を使う。
 
-具体的な follow-up 候補は、失敗した実行で既に収集された profile を開発者へ届ける経路である。現在の成功時限定表示は既存方針に一致しており、実装バグとして扱わない。bounded collection は report の保持上限であって runtime 全体のメモリ上限ではないことも、現在の制約として説明する。
+[session テスト](../../../test/telemetry/worker-telemetry-session.test.ts)には result identity、
+observable callback の reject / pending、report 構築と shutdown がともに失敗するケースがある。
+初期化時点で計測できない場合と、収集の途中で一部を失う場合を区別する。
+[障害隔離の範囲](../../design/telemetry-runtime.md#failure-isolation)には、同期的に event loop を塞ぐ
+plugin の強制中断までは含まれない。
 
-Humanレビュー後の [型・span helper追加レビュー](phase2-addendum-helpers.md) と [保守性追加レビュー](phase2-addendum-maintenance.md) で、共通化とコードフローの具体的な改善候補を補う。ここで全recorderの汎用化を提案しないことは、局所的な共通化・可読性改善が不要という意味ではない。
+## R2 Partial work
 
-## 範囲と方法
+[JSONL writer](../../../src/output/jsonl-file-writer.ts) は write 成功後、ファイルを切り替えるための
+close より前に byte 数を記録する。[pipeline](../../../src/extraction/extraction-pipeline.ts) は
+`sink.write` 全体の結果を [recorder](../../../src/extraction/telemetry/extraction-pipeline-metric-recorder.ts) に渡す。
+そのため、close が失敗した場合は書き込んだ byte 数が残り、その record は成功件数に入らない。
+失敗までにできた仕事を解釈する際には、各 owner がどの時点で成功を記録するかが重要になる。
 
-Assignment の対象は通常コードレビューであり、文書レビューだけではない。主機能への干渉、失敗処理、観測の所有者、繰り返しコードの必要性を、以下の代表経路で確認した。
+## R3 Completion and timing
 
-- worker の enabled / disabled / 初期化失敗 → application work → finalization。
-- extraction pipeline → file expansion → line diff → built-in/plugin projection → output。
-- timing token の開始・成功・失敗・二重完了・時計異常。
-- async iterable の消費と終了、local metric の採用・検証・保持。
+[`createMonotonicTiming`](../../../../internal-contracts/src/telemetry/timing.ts) は時計の例外・非有限値・逆行を
+`durationSeconds: null` として扱い、最初の完了であることは保持する。
+file expansion、plugin projection、pipeline の recorder では、時間が得られなくても有効な件数やサイズが残り得る。
+この違いは失敗した run の部分的な結果を読むときにも関係する。
 
-固定 NEW と作業ブランチの対象 production source に差分がないことを `git diff` で確認した。以下の path は全て NEW 内のものとし、`packages/gitlode/` を省略する場合は明記する。既存テストは契約・ケースの根拠として読んだが、本レビューでは再実行していない。テスト基盤の新規準備、製品編集、性能測定は行っていない。
+[projection の分析 M1](phase2-addendum-maintenance.md#m1-projection)では、成功記録後に generator へ
+`throw()` された場合の二重完了抑止も確認した。C4 で token の表現を変えた後も、完了の所有権と計時の可否を分けている。
 
-## 評価と根拠
+## R4 Retention
 
-### R1: lifecycle の失敗を application result から分離する構造は確認できる
+[`LocalMetricReader`](../../../src/execution/telemetry/local-metric-reader.ts) は SDK の収集後に
+`convertLocalMetrics` で catalog に沿って選別し、instrument ごとの保持上限を適用する。
+[plugin の初期化](../../../src/execution/plugin-bootstrap.ts)で実際の Meter が渡されるので、
+ローカル report から未登録の metric を除いても SDK 側では処理が発生し得る。
+report の上限から実行全体のメモリ上限を推定できない。SDK 内部の使用量やピークメモリは未測定。
 
-**既存方針:** telemetry は抽出結果・exit classification・application resource の disposal を変えない。hot path の全呼び出しを try/catch で包む方針ではなく、API と自前 recorder の non-throwing 契約、境界での failure isolation を使う。
+## R5 Failed runs
 
-**確認事実:** `src/execution/telemetry/worker-telemetry-session.ts:createSession` は無効時に API no-op を選び、enabled module import / backend 初期化失敗も no-op と警告に変換する。`WorkerTelemetrySession.finalize` は最初の promise と application result を保持する。`enabled-worker-telemetry.ts:EnabledWorkerTelemetryBackend.finalize` は root end、flush、snapshot、collect、report build、shutdown を段階的に扱い、report build が失敗すると独立 fallback を使う。`execute-run.ts:executeWorkerRunRequest` は `await using gitAdapter` を含む application work の後に finalize し、report を結果へ添付する。
+[`executeWorkerRunRequest`](../../../src/execution/execute-run.ts) は session の終了処理で
+`profileReport` が得られれば、失敗を表す結果にも添付できる。`executeRun` は worker の失敗結果をそのまま返す。
+[CLI](../../../src/index.ts) は `runtime-error` / `user-error` の各分岐でエラーを表示し、終了コードを設定して
+[`renderSuccessReport`](../../../src/presentation/success-report.ts) の前で return する。
 
-**評価:** この代表的な制御フローに、telemetry 失敗を正常な抽出失敗へすり替える明らかな分岐は見つからなかった。`worker-telemetry-session.test.ts` には結果 identity、実 observable callback の reject / pending、report-builder-body failure と shutdown の複合ケースがある。単に try/catch の数が多いという理由で簡素化を勧める根拠はない。
+このため、失敗までに費やした処理量や時間を内部で記録できた場合でも、CLI 上では profile を参照できない。
+[成功時だけ表示する現行方針](../../profiling.md#cli-behavior)と整合しており、全ての失敗で report が得られるとも限らない。
 
-**限界:** 任意の壊れた第三者 API、event loop を同期的に塞ぐ plugin、全 shutdown の時間上限まで保証するものではない。`docs/design/telemetry.md:Failure isolation` は collection timeout が callback をキャンセルせず、同期ブロックを中断しないと明記する。source の lazy import だけで installed bundle の非ロード性を証明したとも扱わない。
-
-**扱い:** B では application resource → telemetry finalization の順序、no-op fallback と report fallback の違い、hot path の保証境界を説明する。追加の包括的例外ラッパーや一般的 backend abstraction は今回提案しない。
-
-### R2: 観測 owner の境界は代表例で整合する
-
-**確認事実:** `src/extraction/file-change-fact-expander.ts:expand` は commit 単位の file-change stream を走査して facts を構築し、成功時だけ batch size を記録する。partial work の `recordExpanded` は既に生成できた file ごとに残る。`packages/line-diff-adapters/src/line-diff-impl/js-line-diff-calculator.ts:computeLineDiff` の成功は diff 計算の完了であり、その後の expander の `validateDiffResult` 失敗とは別の owner の結果である。
-
-`src/extraction/extraction-pipeline.ts:runExtraction` の output-write duration は sink.write の待機を含む。`src/output/jsonl-file-writer.ts:write` の byte counter は書き込み呼び出し完了後、rotation close より前に記録する。その後の close が失敗しても、実施した書き込み量と pipeline の write error は異なる事実として残る。
-
-`src/plugin-runtime/plugin-enriching-projector.ts:runPlugins` は returned fatal と thrown failure を区別し、continue/fatal policy に合わせた outcome を記録する。callback の throw 経路で一度完了を記録した後、fatal 分岐で重複記録しない。host の projection timing と plugin 自身が追加する span は別責務である。
-
-**評価:** 「下流が失敗したから upstream の成功も error に書き換える」「失敗した batch の size を成功分布へ入れる」といった明らかな混同は、確認した経路には見られなかった。owner 間で観測値が異なることをそれだけで不整合と判定しない。`test/extraction/file-change-fact-expander-line-diff-owner.test.ts` の later result validation failure ケースも、この区別を明示している。
-
-**限界:** 全 Git adapter 操作や全 DAG strategy の partial-work path を網羅監査したわけではない。writer の I/O correctness 全般も今回の telemetry review の合格対象ではない。
-
-**扱い:** B に「計装の意味は operation owner の制御フローで決まり、recorder へ業務処理を移さない」ことと、上記の短い具体例を素材として残す。
-
-### R3: 計時と二重完了の共通化には実際の役割がある
-
-**確認事実:** `packages/internal-contracts/src/telemetry/timing.ts:createMonotonicTiming` は、時計失敗・非有限値・逆行を `durationSeconds: null` とし、最初の完了であることは保持する。no-op token は共用し、時計を読まない。file expansion / plugin projection / pipeline recorder は `firstCompletion` と duration の有無を別に判定するため、時計異常だけで有効な count や size が消えない。
-
-`src/extraction/built-in-fact-projector.ts:projectRecords` の try は yield も含む。成功を記録した後に consumer から throw が入って catch が再度完了を呼んでも、timing token の完了所有権によって成功観測を二重に記録・反転しない。これは見かけ上の重複呼び出しを消す前に理解すべき仕組みである。
-
-**評価:** recorder の似た factory 記述はあるが、observed operation、成功条件、count/size/duration の関係が異なる。今回の代表例から全 recorder を一つの汎用 factory に置き換える必要性は導けない。共通 timing と catalog metadata は既に共有されている。
-
-**限界:** 共通化の費用対効果を定量評価してはいない。`test/telemetry/domain-metric-recorders.test.ts` の clock/numeric isolation と no-op ケースは読んだが未実行。
-
-**扱い:** 直ちに refactoring task を起こさない。B の記録追加手順には exactly-once completion と、欠測が sibling observation に及ぼす影響の確認を含める。
-
-### R4: local report の保持制限と実行時コストは別
-
-**確認事実:** `src/execution/telemetry/local-metric-reader.ts:collectSnapshot` は SDK collect を先に実行し、`convertLocalMetrics` が catalog で採用する metric を選ぶ。instrument ごとの `FirstAcceptedBoundedMap` は変換時に適用される。未知の plugin metric はここで除外されるが、SDK に instrument を作らなかったことにはならない。`src/execution/plugin-bootstrap.ts:buildPluginProjector` は plugin に実際の Meter を渡す。
-
-**評価:** report の metric point 数を制限することは有効だが、これを全 runtime memory や plugin 計装コストの一定上限と説明すると誤りになる。現在の core catalog の低 cardinality と任意 plugin の振る舞いも区別する必要がある。
-
-**限界:** SDK 自体の内部制限、plugin の実使用量、ピークメモリは今回測定していない。任意 plugin が存在することだけから、現在の標準経路に重大な resource defect があるとは判定しない。
-
-**扱い:** A/B の制約説明へ。現時点では新しい quota 機構や資源計測キャンペーンを自動的な follow-up にしない。実 workload で問題が見えた場合は、SDK collection 前の量と report の量を分けて調査する。
-
-### R5: 失敗した実行の診断情報は CLI で使えない
-
-**確認事実:** `src/execution/execute-run.ts:executeWorkerRunRequest` は failure result にも `profileReport` を添付できる。しかし `src/index.ts` の `runtime-error` / `user-error` 分岐は error を表示して return し、`renderSuccessReport` へ進まない。`docs/design/telemetry.md:Local profile mode` と `docs/profiling.md:CLI behavior` はこの成功時限定表示を明示する。
-
-**影響・評価:** 途中まで高コストな作業を行ってから失敗した実行について、開発者は既に収集された処理量・時間・エラー観測を通常 CLI の profile から利用できない。コード改善を支援する使命からは有用な改善候補である。一方、既存仕様に反するバグでも、主機能への干渉でもない。
-
-**未確定:** failure profile をどの形式で届けるか、quiet とどう整合させるか、部分実行の誤読をどう避けるかは未設計。追加計測や全 API 変更の設計は本分析で行わない。
-
-**扱い:** C 候補。着手時には表示/保存の手段と対象 failure の範囲を決め、元の error・exit code を保持して partial/unavailable を伝えることを条件とする。A には現在の制約を正確に残す。
-
-## 最終成果物への素材と残す論点
-
-| 行先 | 素材                                                                                                                                      | 次の判断                                   |
-| ---- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| A    | 成功時限定の profile、partial/unavailable の読み方、収集範囲と実行時資源制限の違い                                                        | 他 Assignment の診断導線と統合             |
-| B    | owner / recorder / collector の責務、計装追加時の整合箇所、completion と duration availability の違い、lifecycle failure isolation の境界 | 読者の変更作業から必要な情報へ辿れる構成へ |
-| C    | 失敗した実行の既存 profile を利用可能にする改善                                                                                           | Trunk/Human が採否・優先度を判断           |
-
-collector / diagnostics / normalization のコード量が多いという事実だけから再設計を要求しない。扱う失敗・欠測・情報保持の契約と費用を具体的に比較する必要があるが、その包括的再設計は今回の完了条件ではない。
-
-重大な疑義を「未確認だが合格」にした項目はない。確認範囲外の全経路、実行時間・メモリ、installed artifact の保証は引き続き本レビューの結論に含まれない。
+対象とする失敗、表示か保存か、`--quiet` との関係は未決定。
+元のエラーと終了コードを保ち、主処理が途中で終わったことと、計測値自体の一部または全部が
+[利用できないこと](../../design/telemetry-runtime.md#measurement-availability)を区別して伝えられるかが検討点になる。

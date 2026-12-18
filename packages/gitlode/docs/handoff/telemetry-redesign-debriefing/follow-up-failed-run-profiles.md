@@ -10,9 +10,9 @@ This is an illustrative question for C3 of the telemetry redesign debriefing. Th
 [current CLI policy](../../profiling.md#cli-behavior) allows profile display only on success.
 Some failures already carry a report internally. How often that evidence would help in practice
 is unknown. Revisit the failure cases and the intended audience before deciding whether to
-make any report available, where, or by default.
+offer access, which channel to use and how users would request it.
 
-## Where a report can reach the caller
+## When a report can reach the caller
 
 Start with the [run lifecycle](../../design/telemetry-runtime.md#run-lifecycle) and
 [result types](../../../src/execution/types.ts). These paths describe the v0.13.0 implementation
@@ -47,29 +47,38 @@ for spans, counters and histograms independently.
 
 ### A small reproduction
 
-In a development build at `2774a86`, we used a one-commit repository, `isomorphic-git`, and
-commit granularity. We inspected `executeRun` results through the real worker, then ran the CLI
-separately on equivalent inputs with `--profile`.
+In a development build at `2774a86`, we used a one-commit repository with a `main` branch,
+`isomorphic-git` and commit granularity. We inspected `executeRun` results through the real
+worker and ran the CLI separately with `--profile -r main` and non-interactive stderr.
 
-| Input                                            | Returned evidence                                                                                                        | CLI result                |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ | ------------------------- |
-| A missing `--since-ref`                          | `user-error` with a report. Range resolution failed before commit acceptance.                                            | Error, exit 1, no profile |
-| An existing regular file as the output directory | `runtime-error` with one accepted commit, a write duration with outcome `error`, and no successful record counter point. | Error, exit 2, no profile |
+| Input                                                      | Returned evidence                                                                                                             | CLI result                |
+| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| `--since-ref c3-missing` where `c3-missing` does not exist | `user-error` with a report. [Range resolution](../../../src/execution/repository-context.ts) failed before commit acceptance. | Error, exit 1, no profile |
+| An existing regular file as the output directory           | `runtime-error` with one accepted commit, a write duration with outcome `error`, and no successful record counter point.      | Error, exit 2, no profile |
 
 All three signals were `complete` in both cases. With profiling disabled the same error kinds
 had no report. Injecting a report builder failure in the development worker preserved each error
-kind and returned the fixed fallback. The CLI showed both errors under `--quiet`. A successful
-control run displayed a profile only without `--quiet`. These checks establish behavior for
-the fixture. They give no estimate of performance or failure frequency.
+kind and returned the fixed fallback. In separate CLI runs, both errors remained visible with
+`--quiet`. A successful control run displayed a profile only without `--quiet`.
+
+We also injected failures into the state functions passed to `executeRun`. A load failure
+prevented dispatch. A save failure rejected the call after the main thread had received a
+successful worker result with a profile. These checks establish behavior for the fixture.
+They give no estimate of performance or failure frequency.
 
 ### Which work completed?
 
-The [pipeline](../../../src/extraction/extraction-pipeline.ts) counts accepted commits before
-projection and counts successful records only after the sink's write resolves. The
-[JSONL writer](../../../src/output/jsonl-file-writer.ts) records bytes after the underlying write
-and before closing a file for rotation. If that close fails, the bytes can count even though
-the record did not complete the sink call. A failure of the separate final close can leave
-all successful record counts intact. See the [writer tests](../../../test/output/jsonl-file-writer.test.ts)
+In the output failure above, the error sample for `gitlode.output.write.duration` shows
+that work reached the sink. The [pipeline](../../../src/extraction/extraction-pipeline.ts)
+increments `gitlode.extraction.commit.accepted` before projection, so that count alone cannot
+establish that a write was attempted. It increments `gitlode.output.write.record` only after
+the sink's write resolves. A [clock failure](../../design/telemetry-instrumentation.md#example-writing-one-output-record)
+can leave a valid record count without a corresponding duration sample.
+
+The [JSONL writer](../../../src/output/jsonl-file-writer.ts) records `gitlode.output.byte.written`
+after the underlying write and before closing a file for rotation. If that close fails, the
+bytes can count even though the record did not complete the sink call. A failure of the separate
+final close can leave all successful record counts intact. See the [writer tests](../../../test/output/jsonl-file-writer.test.ts)
 and [pipeline tests](../../../test/extraction/extraction-pipeline.test.ts).
 Use these measurements to locate work. They cannot certify usable output or a saved checkpoint.
 
@@ -79,14 +88,15 @@ Choose a failure for which the existing error leaves a meaningful question unans
 First inspect the returned result in a local reproduction. If this is sufficient, the CLI
 can keep its current behavior. For a hard-to-repeat failure, consider who needs the evidence.
 
-- **Display on stderr.** A failure-specific introduction could identify unfinished work before
+- **Display on stderr.** A failure-specific introduction could identify where work stopped before
   using the [profile renderer](../../../src/presentation/reporting/profile-renderer.ts). Decide
-  which errors qualify, how users request the output, and how to keep the original error easy
-  to find. A large profile may obscure a short message. Avoid a success summary on this path.
+  which errors qualify, how `--quiet` applies and how to keep the original error easy to find.
+  A large profile may obscure a short message. Avoid a success summary on this path.
 - **Save for later inspection.** A local artifact could support offline comparison. Consider
-  consent, sensitive data, destination, retention, format compatibility and write failures.
-  The extraction output directory itself may be unusable. The internal report shape and the
-  terminal layout carry no promise of a stable file format.
+  how users opt in, how `--quiet` applies, what data is safe to retain and for how long.
+  The extraction output directory itself may be unusable. Decide how to handle write failures
+  and version the format. Neither the internal report shape nor the terminal layout guarantees
+  a stable file format.
 
 A change limited to returned failures with reports could use the existing result boundary.
 Covering a failed checkpoint save would require preserving evidence across that additional
@@ -94,14 +104,18 @@ boundary. Worker termination without a result raises a different collection and 
 
 ## Verification if the policy changes
 
-Keep the original error, exit code, warnings, output and checkpoint behavior intact, even if
-report rendering or saving fails. A [terminal write](../../design/cli.md#successful-run-stderr-contract)
-can fail after some lines are visible. Check ordering, progress cleanup, and partial display
+Preserve the [application outcome](../../design/telemetry.md#behavioral-invariants), including
+the original error, exit code, warnings, output and checkpoint behavior, even if rendering or
+saving the report fails. For example, a rendering exception that reaches the CLI's outer catch
+could turn a user error into a runtime error. A [terminal write](../../design/cli.md#successful-run-stderr-contract)
+can fail after some lines are visible. Check ordering, progress cleanup and partial display
 without retrying extraction or replaying the error.
 
 Use the [execution tests](../../../test/execution/execute-run.test.ts) and
 [worker transport test](../../../test/execution/worker-profile-fallback-transport.test.ts) as
-starting points. Exercise a failure carrying a report through to the [CLI](../../../test/cli/entrypoint.test.ts).
+starting points. The transport test exercises fallback on success. The
+[CLI tests](../../../test/cli/entrypoint.test.ts) use error results without reports.
+Exercise a failure carrying a report through to the CLI.
 Cover both error kinds, absent reports, partial and unavailable measurements, profiling off,
 quiet mode, and successful runs. Check a failure outside the chosen scope as well.
 Follow [presentation verification](../../design/telemetry-verification.md#presentation-verification)

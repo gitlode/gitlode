@@ -2,11 +2,15 @@
 
 ## Current state
 
-**現在の共同編集単位は [C3　失敗した run の profile](follow-up-failed-run-profiles.md)。**
+**[C3　失敗した run の profile](follow-up-failed-run-profiles.md) は独立レビュー反映済み。Human の確認待ち。**
 [分析 R5](phase2-review.md#r5-failed-runs)をもとに、worker が返せる情報、CLI の表示条件、
 主処理の完了と計測結果の可用性の違いを整理した。
-[独立レビュー](assignment-c3-handoff-review.md)の結果を反映してから Human に提示する。
 対象とする失敗、表示や保存の要否・方法は着手時に見直す。
+
+草案 `1c71cb9` の独立レビューを受け、存在しない ref を渡す再現条件、`--quiet` の扱い、
+時計の問題で時間だけを失う場合を明記した。開発 build と関連 11 ファイルの 257 テストが通過。
+別途、[小規模な再現確認](follow-up-failed-run-profiles.md#a-small-reproduction)で実 worker と非対話 CLI を使い、
+エラーの種類、report の有無と内容、表示と終了コードを照合した。性能や発生頻度は未測定。
 
 ## Objective and scope
 

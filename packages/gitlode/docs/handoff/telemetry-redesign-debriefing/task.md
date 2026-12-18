@@ -2,15 +2,11 @@
 
 ## Current state
 
-**[C3　失敗した run の profile](follow-up-failed-run-profiles.md) は独立レビュー反映済み。Human の確認待ち。**
-[分析 R5](phase2-review.md#r5-failed-runs)をもとに、worker が返せる情報、CLI の表示条件、
-主処理の完了と計測結果の可用性の違いを整理した。
-対象とする失敗、表示や保存の要否・方法は着手時に見直す。
-
-草案 `1c71cb9` の独立レビューを受け、存在しない ref を渡す再現条件、`--quiet` の扱い、
-時計の問題で時間だけを失う場合を明記した。開発 build と関連 11 ファイルの 257 テストが通過。
-別途、[小規模な再現確認](follow-up-failed-run-profiles.md#a-small-reproduction)で実 worker と非対話 CLI を使い、
-エラーの種類、report の有無と内容、表示と終了コードを照合した。性能や発生頻度は未測定。
+**現在の共同編集単位は [保守性の handoff](follow-up-telemetry-maintenance.md)。**
+[分析 H2](phase2-addendum-helpers.md#h2-span-lifecycle) と [M1 / M2](phase2-addendum-maintenance.md)
+をもとに C5（span helper）、C8（mapping と `yield`）、C9（worker 内の構築）を個別に検討できる節にまとめた。
+[独立レビュー](assignment-maintenance-handoff-review.md)を反映してから Human に提示する。
+保守性のための実装修正の要否・方式は将来の着手時に判断する。
 
 ## Objective and scope
 
@@ -55,11 +51,15 @@ profile / telemetry を評価する。処理の構造に沿った事前の計装
   （`2774a86`）は 2026-12-18 に Human 受入済み。** [診断分析 D3](phase2-diagnosis.md#d3-commit-reads-and-traversal)
   をもとに既存の profile で判断できる範囲を明示し、追加計装の要否・方式は未決定とした。
   独立レビューを反映し、開発 build と関連 67 テストが通過。Git CLI の記録点の差は模擬応答でも確認した。
+- **[C3 の失敗した run の profile](follow-up-failed-run-profiles.md) は `ae70656` まで 2026-12-18 に Human 受入済み。**
+  [分析 R5](phase2-review.md#r5-failed-runs)をもとに主処理の完了と計測結果の可用性を区別した。
+  独立レビューを反映し、開発 build と関連 257 テストが通過。[実 worker と非対話 CLI での確認](follow-up-failed-run-profiles.md#a-small-reproduction)
+  で失敗時の report と表示を照合した。表示や保存の要否・方法は未決定。
 - **D は保留。** 他プロジェクトへの OTel 導入知見は独立した後続活動として扱う。
 
 ## Open items
 
-1. C3 の Human 確認後に保守性（C5 / C8 / C9）の handoff を整え、継承判断 J1 / J2 と入口を点検する。
+1. 保守性（C5 / C8 / C9）の Human 確認後に、継承判断 J1 / J2 と後続作業の入口を整える。
 2. C2 の照合で判明した [metric catalog](../../design/telemetry-catalog/metrics.yaml) と実装の差は、文書受入と分けて扱いを決める。
    [Git CLI](follow-up-commit-traversal-cost.md#git-cli-uses-a-different-path) は commit read が加算されず、
    parse 失敗時にも yield が加算される。[isomorphic-git](../../../../git-adapters/src/git-impl/isomorphic-git-adapter.ts)

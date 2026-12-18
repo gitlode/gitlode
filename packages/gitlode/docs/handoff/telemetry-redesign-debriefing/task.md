@@ -2,15 +2,11 @@
 
 ## Current state
 
-**[C2　commit 読み出しと走査の費用](follow-up-commit-traversal-cost.md)は独立レビュー反映済み。Human の確認待ち。**
-2026-12-18 に Human が一時資料整理（Step 1、`8951a6a`）を受け入れた。
-今回の確認対象は、[診断分析 D3](phase2-diagnosis.md#d3-commit-reads-and-traversal)を踏まえ、
-既存の profile で判断できる範囲と、判断がつかないときの調査方法を示した文書。
-追加計装の要否・方式は着手時に再検討する。
-
-草案 `c12ec07` の独立レビューを実装・テストと照合し、複数の walk にまたがる集約の制約と
-Git CLI のテストが 1 件取得後に走査を閉じる点を明記した。開発 build と関連 5 ファイルの
-67 テストが通過。別途、Git CLI の記録点の差を模擬応答で確認した。性能測定は行っていない。
+**現在の共同編集単位は [C3　失敗した run の profile](follow-up-failed-run-profiles.md)。**
+[分析 R5](phase2-review.md#r5-failed-runs)をもとに、worker が返せる情報、CLI の表示条件、
+主処理の完了と計測結果の可用性の違いを整理した。
+[独立レビュー](assignment-c3-handoff-review.md)の結果を反映してから Human に提示する。
+対象とする失敗、表示や保存の要否・方法は着手時に見直す。
 
 ## Objective and scope
 
@@ -50,12 +46,16 @@ profile / telemetry を評価する。処理の構造に沿った事前の計装
   `5e3aea8` まで Human 受入済み（2026-12-17 の再開時に確認）。
   独立レビュー後に観測名を訂正し、条件付き属性が正当に省略される場合と収集による損失を区別した。
   受入対象は将来の検討に使う文書で、実装の採否・方式・優先順位・リリース時期は未決定。
-  C2 以降も[着手時に再検討できる handoff](c-work-plan.md#handoff-review)を作る。
+  以降も[着手時に再検討できる handoff](c-work-plan.md#handoff-review)を作る。
+- **一時資料整理（Step 1、`8951a6a`）と [C2 の commit 読み出しと走査](follow-up-commit-traversal-cost.md)
+  （`2774a86`）は 2026-12-18 に Human 受入済み。** [診断分析 D3](phase2-diagnosis.md#d3-commit-reads-and-traversal)
+  をもとに既存の profile で判断できる範囲を明示し、追加計装の要否・方式は未決定とした。
+  独立レビューを反映し、開発 build と関連 67 テストが通過。Git CLI の記録点の差は模擬応答でも確認した。
 - **D は保留。** 他プロジェクトへの OTel 導入知見は独立した後続活動として扱う。
 
 ## Open items
 
-1. C2 の Human 確認後に C3、保守性（C5 / C8 / C9）の順に handoff を整え、継承判断 J1 / J2 と入口を点検する。
+1. C3 の Human 確認後に保守性（C5 / C8 / C9）の handoff を整え、継承判断 J1 / J2 と入口を点検する。
 2. C2 の照合で判明した [metric catalog](../../design/telemetry-catalog/metrics.yaml) と実装の差は、文書受入と分けて扱いを決める。
    [Git CLI](follow-up-commit-traversal-cost.md#git-cli-uses-a-different-path) は commit read が加算されず、
    parse 失敗時にも yield が加算される。[isomorphic-git](../../../../git-adapters/src/git-impl/isomorphic-git-adapter.ts)

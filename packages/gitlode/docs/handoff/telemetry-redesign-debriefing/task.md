@@ -2,11 +2,15 @@
 
 ## Current state
 
-**現在の共同編集単位は [C2　commit 読み出しと走査の費用](follow-up-commit-traversal-cost.md)。**
+**[C2　commit 読み出しと走査の費用](follow-up-commit-traversal-cost.md)は独立レビュー反映済み。Human の確認待ち。**
 2026-12-18 に Human が一時資料整理（Step 1、`8951a6a`）を受け入れた。
-[候補一覧](c-candidate-inventory.md)と[診断分析 D3](phase2-diagnosis.md#d3-commit-reads-and-traversal)に基づく
-草案を[独立レビュー](assignment-c2-handoff-review.md)へ渡し、結果を反映してから Human に提示する。
-今回の対象は将来の調査に役立つ文書。追加計装や性能測定は行わない。
+今回の確認対象は、[診断分析 D3](phase2-diagnosis.md#d3-commit-reads-and-traversal)を踏まえ、
+既存の profile で判断できる範囲と、判断がつかないときの調査方法を示した文書。
+追加計装の要否・方式は着手時に再検討する。
+
+草案 `c12ec07` の独立レビューを実装・テストと照合し、複数の walk にまたがる集約の制約と
+Git CLI のテストが 1 件取得後に走査を閉じる点を明記した。開発 build と関連 5 ファイルの
+67 テストが通過。別途、Git CLI の記録点の差を模擬応答で確認した。性能測定は行っていない。
 
 ## Objective and scope
 
@@ -52,11 +56,10 @@ profile / telemetry を評価する。処理の構造に沿った事前の計装
 ## Open items
 
 1. C2 の Human 確認後に C3、保守性（C5 / C8 / C9）の順に handoff を整え、継承判断 J1 / J2 と入口を点検する。
-2. C2 の照合で見つけた Git CLI の記録点の差異を Human に共有し、扱いを相談する。
-   [metric catalog](../../design/telemetry-catalog/metrics.yaml) は commit batch 応答を parse 前に read として、
-   parse 成功後に yield として数える。[実装](../../../../git-adapters/src/git-impl/git-cli-adapter.ts)は
-   commit の read を加算せず、parse 前に yield を加算する。[owner test](../../../../git-adapters/test/git-impl/git-adapter-metric-owner.test.ts)
-   も Git CLI の read は blob のみを期待する。C2 の文書受入とは別に判断する。
-   横断確認では [Git adapter の診断例](../../design/git-adapters.md#profiling-and-troubleshooting)と
+2. C2 の照合で判明した [metric catalog](../../design/telemetry-catalog/metrics.yaml) と実装の差は、文書受入と分けて扱いを決める。
+   [Git CLI](follow-up-commit-traversal-cost.md#git-cli-uses-a-different-path) は commit read が加算されず、
+   parse 失敗時にも yield が加算される。[isomorphic-git](../../../../git-adapters/src/git-impl/isomorphic-git-adapter.ts)
+   は lookup を `cache.get` の後に記録する。catalog では照会の直前を指定している。通常の件数に差はない。
+3. 横断確認では [Git adapter の診断例](../../design/git-adapters.md#profiling-and-troubleshooting)と
    [走査内部の説明](../../design/commit-traversal-internals.md#instrumentation-and-tests)に残る旧観測名も点検する。
-3. [最終整理（Step 2）](c-work-plan.md#final-review)と検証を終え、残る懸念とともに Human に完了判断を求める。
+4. [最終整理（Step 2）](c-work-plan.md#final-review)と検証を終え、残る懸念とともに Human に完了判断を求める。

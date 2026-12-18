@@ -17,14 +17,17 @@ to diagnose the case with existing tools.
 First check [measurement availability](../../profiling.md#available-evidence) and whether the
 [runs are comparable](../../profiling.md#comparing-runs). Keep the repository snapshot, refs,
 range, checkpoint input, adapter, and extraction settings aligned. Record the revision, environment,
-cache conditions, and output volume. The [traversal guide](../../profiling.md#traversal-work)
-explains how to read the work counters. A run can include several walks.
+cache conditions, and output volume. Compare the number of walk calls as well as their total
+duration. A run can include several walks. The [profile](../../design/telemetry-runtime.md#retained-measurements)
+groups commit reads by adapter, object type, and purpose. It cannot attribute them to one
+particular walk. Use the [traversal guide](../../profiling.md#traversal-work) to interpret
+the counters across each run.
 
 | Question                                                        | Evidence to compare                                                                                                                              | What could change the next step                                                                                                                         |
 | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Did the adapter yield more commits for the same accepted count? | Compare `gitlode.git.commit.yielded` with `gitlode.extraction.commit.accepted`.                                                                  | Date filtering and cross-ref deduplication can separate these counts. Check the selected history and plans before attributing extra work to slow reads. |
 | Did graph work change?                                          | Check processed steps, successor expansions by role, and fallback in the [DAG metrics](../../design/telemetry-instrumentation.md#dag-traversal). | More expansions or an exclusion fallback can point to additional graph work. An expansion can reuse a cached commit.                                    |
-| Did the walk perform more backend reads?                        | For object type `commit`, compare `gitlode.git.object.cache.lookup`, `gitlode.git.object.cache.hit`, and `gitlode.git.object.read` by purpose.   | A shift in reuse or completed reads can explain a change in work volume. The profile has no corresponding commit-read duration.                         |
+| Did the walks perform more backend reads?                       | For object type `commit`, compare `gitlode.git.object.cache.lookup`, `gitlode.git.object.cache.hit`, and `gitlode.git.object.read` by purpose.   | A shift in reuse or completed reads can explain a change in work volume. The profile has no corresponding commit-read duration.                         |
 
 ### One cache, two purposes
 
@@ -48,11 +51,12 @@ IDs to the adapter, which yields commits to extraction. Both `gitlode.dag.traver
 [pipeline](../../../src/extraction/extraction-pipeline.ts) awaits an output write before asking
 for the next record. A slower write alone can lengthen both spans.
 
-Compare the narrower mapping, plugin, and write measurements where applicable. These
-[intervals overlap](../../design/telemetry-instrumentation.md#understanding-stream-duration).
-Subtracting their totals cannot isolate graph computation. Dividing a walk's elapsed time by its
-read count cannot recover average read latency either. Grouping spans differently would still
-leave the read boundary unmeasured. In v0.12.0 (`76b124e`), `gitlode.traversal.process_commit`
+Compare the narrower mapping, plugin, and write measurements where applicable. For example,
+if work counts and output bytes are stable while write durations rise, investigate the sink
+first. The [stream intervals overlap](../../design/telemetry-instrumentation.md#understanding-stream-duration).
+Subtracting their totals cannot isolate graph computation. Dividing total walk time by the
+number of completed reads cannot recover average read latency either. Grouping spans differently
+would still leave the read boundary unmeasured. In v0.12.0 (`76b124e`), `gitlode.traversal.process_commit`
 wrapped `processRawCommit` in `CommitFactExtractor.traverseBranch` after the adapter had
 already supplied the commit. Restoring that span would still miss read time.
 
@@ -63,12 +67,17 @@ already supplied the commit. Restoring that span would still miss read time.
 [metric catalog](../../design/telemetry-catalog/metrics.yaml) specifies a read for a validated
 commit batch response before parsing and a yield only after parsing succeeds.
 At the revision examined, `GitCliAdapter.walkCommits` never calls `recordCommitObjectRead`
-and calls `recordCommitYielded` before parsing. A parse error could therefore leave a yield
-count for a commit the consumer never received. The
-[adapter test](../../../../git-adapters/test/git-impl/git-adapter-metric-owner.test.ts) expects
-no commit read or cache increments from a successful walk. Check both recording points
-against the target revision before comparing adapters. A missing commit-read row leaves the
-amount of work unknown.
+and calls `recordCommitYielded` before [parsing](../../../../git-adapters/src/git-impl/git-cli-commit-parser.ts).
+
+The [adapter test](../../../../git-adapters/test/git-impl/git-adapter-metric-owner.test.ts)
+consumes one commit and closes the iterator early. It expects one yield, no cache increments,
+and only a blob read from the subsequent file-change operation.
+
+In a separate check with `createGitCliAdapterForTesting`, we simulated one correctly framed
+batch response per walk. We omitted the committer header from the second commit.
+Both walks recorded one yield and no commit read. Only the first delivered a commit.
+The second failed during parsing. Recheck both recording points before comparing adapters.
+A missing commit-read row leaves the amount of work unknown.
 
 ## Choosing the next investigation
 
@@ -97,11 +106,12 @@ possible. These cases test interpretation. Real workload costs need
 [separate evidence](../../contributing/build-test-release.md#empirical-comparisons).
 
 If a product change proves worthwhile, use the [observation guide](../../design/telemetry-development.md#changing-observations).
-Keep Git-specific recording with the adapter, the generic DAG independent of Git and OpenTelemetry,
-and the public ports unchanged. For repeated reads, one option is a duration histogram with
-bounded dimensions such as purpose. Keep IDs and paths out of dimensions. Define how hits,
-misses, and failures contribute. Preserve valid counts on [clock failure](../../design/telemetry-instrumentation.md#duration-measurement)
-and average only over recorded duration samples.
+Keep Git-specific recording with the adapter and the generic DAG independent of Git and OpenTelemetry.
+Keep telemetry parameters out of product ports such as `GitAdapter`. For repeated reads, one
+option is a duration histogram with bounded dimensions such as purpose. Keep IDs and paths out
+of dimensions. Define how hits, misses, and failures contribute. Preserve valid counts on
+[clock failure](../../design/telemetry-instrumentation.md#duration-measurement) and average
+only over recorded duration samples.
 
 Check [recording](../../../../git-adapters/src/git-impl/telemetry/git-metric-recorder.ts),
 [DAG completion and partial work](../../../../git-adapters/test/git-impl/dag-telemetry-binding.test.ts),

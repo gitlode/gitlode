@@ -19,20 +19,23 @@ would add more dependencies or make behavior harder to trace. Preserve the
 ## C5 Span helpers
 
 Would a change to span lifetime need to be repeated in several helpers? Before sharing code,
-try tracing a missing ref through setup. A change that keeps the same exception and exit code
-can still add an exception event to the span.
+trace `--ref main --since-ref missing-ref` with an existing `main` and no `missing-ref`.
+[Range resolution](../../../src/execution/repository-context.ts) propagates a `GitAdapterError`
+through `withSetupAsyncSpan`. A missing traversal starting ref can instead be
+[skipped with a warning](../../../src/extraction/repository-traversal-planner.ts).
+Preserving the application error and exit code alone would miss changes to span events.
 
 The helpers start a span, run a callback with that span in context, rethrow failures and end
 the span in `finally`. The async variants await the callback before ending. Compare their
 [error policies](../../design/telemetry-instrumentation.md#error-and-status-policy) and callers.
 
-| Owner and entry point                                                                                   | Calling convention                                                                                          | On a thrown or rejected value                                               |
-| ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| [Foundation](../../../../internal-foundation/src/otel-support/tracing.ts) · `withSpan`, `withAsyncSpan` | Optional options and parent. Defaults to the active context. The async callback may return a `PromiseLike`. | `recordSpanError` records an exception and sets `ERROR`.                    |
-| [Git](../../../../git-adapters/src/git-impl/telemetry/git-telemetry.ts) · `withGitAsyncSpan`            | Takes options or `undefined`, an explicit parent and a callback returning a `Promise`.                      | `GitAdapterError` sets `ERROR` alone. Other failures use `recordSpanError`. |
-| [Execution](../../../src/execution/execute-run.ts) · `withSetupSpan`, `withSetupAsyncSpan`              | Explicit parent, no options. The parent precedes the callback only in the synchronous helper.               | Same distinction as the Git helper.                                         |
+| Owner and entry point                                                                                   | Calling convention                                                                                                           | On a thrown or rejected value                                               |
+| ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| [Foundation](../../../../internal-foundation/src/otel-support/tracing.ts) · `withSpan`, `withAsyncSpan` | Both options and parent are optional. The parent defaults to the active context. Async callbacks can return a `PromiseLike`. | `recordSpanError` records an exception and sets `ERROR`.                    |
+| [Git](../../../../git-adapters/src/git-impl/telemetry/git-telemetry.ts) · `withGitAsyncSpan`            | Takes options or `undefined`, an explicit parent and a callback returning a `Promise`.                                       | `GitAdapterError` sets `ERROR` alone. Other failures use `recordSpanError`. |
+| [Execution](../../../src/execution/execute-run.ts) · `withSetupSpan`, `withSetupAsyncSpan`              | Explicit parent, no options. The parent precedes the callback in `withSetupSpan` and follows it in `withSetupAsyncSpan`.     | Same distinction as the Git helper.                                         |
 
-With a recording tracer double, the same rejected `GitAdapterError` produced zero exception
+With a test tracer, the same rejected `GitAdapterError` produced zero exception
 events through `withGitAsyncSpan` and one through `withAsyncSpan`. Both rethrew the original
 value and ended the span once. Handling the error inside a foundation callback and rethrowing
 it would still trigger the outer helper's recording.
@@ -45,14 +48,16 @@ outside [foundation](../../design/domain-design.md#241-otel-support). Weigh the 
 and indirection against keeping short, explicit wrappers. Compare nearby policies before
 widening scope. `setGitProcessError` uses a fixed message for unexpected failures, and
 [plugin projection](../../../src/plugin-runtime/plugin-enriching-projector.ts) distinguishes
-a returned abort from a thrown failure.
+returned failures from thrown values when a plugin failure aborts projection.
 
-Check [foundation tests](../../../../internal-foundation/test/otel-support/tracing.test.ts),
-[Git adapter tests](../../../../git-adapters/test/git-impl/git-adapter-telemetry-owner.test.ts)
-and [setup tests](../../../test/execution/execute-run.test.ts). Verify default and explicit
+The [setup tests](../../../test/execution/execute-run.test.ts) distinguish the missing range ref
+from an unexpected error. Use the [foundation tests](../../../../internal-foundation/test/otel-support/tracing.test.ts)
+and [Git adapter tests](../../../../git-adapters/test/git-impl/git-adapter-telemetry-owner.test.ts)
+as starting points for the other callers. Verify default and explicit
 parents, options, active context after an await, result and rejection identity, status,
-exception events and exactly one end. If touching synchronous helpers, check at compile time
-that callbacks returning a promise or thenable are still rejected.
+exception events and exactly one end. Check both typed and unexpected failures at the owner.
+If touching synchronous helpers, check at compile time that callbacks returning a
+`PromiseLike` are still rejected.
 
 ## C8 Mapping and yield
 
@@ -61,7 +66,7 @@ whether mapping succeeded? In [`BuiltInFactProjector.projectRecords`](../../../s
 both the commit and file-change branches map a fact, report success and `yield` in one `try`.
 A throw into the suspended generator reaches the same `catch` as a mapping failure.
 
-To see the difference, feed one fact to the projector with stream instrumentation enabled.
+To see the difference, feed one fact directly to the built-in projector with stream instrumentation enabled.
 Observe calls to `completeProjection` while forwarding them to the
 [production recorder](../../../src/extraction/telemetry/built-in-fact-projector-metric-recorder.ts).
 With a valid test clock, we observed the following for each fact type.
@@ -74,12 +79,18 @@ With a valid test clock, we observed the following for each fact type.
 | Throw while reading a field during mapping                          | error                                 | one error                             | `error`           |
 
 The [timing token](../../../../internal-contracts/src/telemetry/timing.ts) accepts the first
-completion only. A clock failure can omit the sample while the token remains complete.
-A stream error can therefore coexist with a successful mapping. The extra completion call
-makes this behavior harder to see locally. We found no duplicate sample in these cases.
+completion only. That is how a stream error can coexist with one successful mapping sample.
+When we made the clock throw at the start of mapping, the first completion still consumed
+the token and no duration was recorded. In neither case did the second call add a sample.
 
-Consider narrowing the `try` to mapping and yielding the record after success is recorded.
-Compare the resulting control flow in both branches with the current reliance on the token.
+With [plugin enrichment](../../../src/plugin-runtime/plugin-enriching-projector.ts), the
+consumer drives the outer iterator. In a separate check, calling `throw()` on that iterator
+after one record ended the outer span with `error`. Its `for await` loop closed the base
+iterator via `return()`, so the mapping recorder saw just the success call.
+
+One option is to keep only mapping inside the `try`. The `catch` would report a mapping
+failure and rethrow. Success recording and `yield` would follow the whole `try`/`catch`.
+Would that make the two branches easier to read without duplicating more code?
 Keep [mapping time](../../design/telemetry-instrumentation.md#file-expansion-diff-projection-and-output)
 separate from upstream waits, enrichment, consumer waits and output. Preserve the original
 error and upstream cleanup. Avoid introducing a per-record span or new outcomes.
@@ -104,19 +115,22 @@ it builds the collaborators. The built-in mapping recorder is selected in two br
 | With plugins  | `plugin-base-projection` selection, with `instrumentStream=false` on the base projector | [Enriching projector](../../../src/plugin-runtime/plugin-enriching-projector.ts) |
 
 The selection names are [composition test](../../../test/execution/execute-run.test.ts) labels.
-Both branches still measure mapping when enabled. [Plugin bootstrap](../../../src/execution/plugin-bootstrap.ts)
-separately shares a tracer, meter and plugin projection recorder by resolved scope name and
-version. In a one-commit check, the built-in path and the paths with one or two registrations
-of the same successful plugin each recorded one projection stream and one mapping duration.
+Both branches use the extraction meter and shared timing for built-in mapping when enabled.
+[Plugin bootstrap](../../../src/execution/plugin-bootstrap.ts) separately shares a tracer,
+meter and plugin projection recorder by resolved scope name and version.
+
+We called `executeWorkerRunRequest` on one commit with zero, one and two registrations of the
+same successful plugin. Each run recorded one projection stream and one mapping duration.
 Two registrations sharing a scope contributed two callback samples to one
-`gitlode.plugin.projection.duration` histogram point.
+`gitlode.plugin.projection.duration` histogram point. In a separate run with a throwing
+plugin initializer, composition stopped before selecting the writer and pipeline recorders.
 
 One option is to select the mapping recorder once in execution while leaving stream ownership
-visible at the two construction sites. Compare that local change with a broader factory only
-if other selections repeatedly change together. Passing more dependencies through a factory
+visible at the two construction sites. If other selections repeatedly change together,
+compare that local change with a broader factory. Passing more dependencies through a factory
 can make the creation order and scope harder to follow. Retain [domain ownership](../../design/telemetry-development.md#connect-recording-and-composition)
-and package boundaries. Preserve when objects are created, including early termination during
-plugin bootstrap before the writer and pipeline recorders are constructed.
+and package boundaries. Moving construction earlier could create instruments for work
+that the run never reaches.
 
 Trace the actual objects using `observeTelemetryComposition` on both paths. Check scope,
 timing and [plugin behavior](../../../test/execution/plugin-telemetry-owner.test.ts).
@@ -124,8 +138,9 @@ Disabled and initialization-degraded sessions select no-op components without re
 metric clock. Only the disabled path promises to avoid loading the enabled SDK backend.
 Use [composition verification](../../design/telemetry-verification.md#recorders-and-composition)
 and [behavioral baselines](../../../test/telemetry/behavioral-baseline.test.ts) to compare
-results, JSONL, checkpoints and warnings. If imports or packaging change, check the
-[release SDK boundary](../../design/telemetry-verification.md#release-sdk-boundary-execution).
+results, JSONL, checkpoints and warnings. Changes to composition, dependencies or packaging
+require the [release SDK boundary checks](../../contributing/build-test-release.md#lazy-telemetry-release-boundary),
+even if a change to recorder selection leaves imports untouched.
 
 If C5 and C9 proceed together, coordinate edits to `execute-run.ts` and its tests. Check
 setup errors and recorder selection independently. Neither change requires the other.

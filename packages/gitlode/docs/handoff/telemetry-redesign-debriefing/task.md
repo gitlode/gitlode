@@ -2,11 +2,15 @@
 
 ## Current state
 
-**現在の共同編集単位は [保守性の handoff](follow-up-telemetry-maintenance.md)。**
+**[保守性の handoff](follow-up-telemetry-maintenance.md) は独立レビュー反映済み。Human の確認待ち。**
 [分析 H2](phase2-addendum-helpers.md#h2-span-lifecycle) と [M1 / M2](phase2-addendum-maintenance.md)
 をもとに C5（span helper）、C8（mapping と `yield`）、C9（worker 内の構築）を個別に検討できる節にまとめた。
-[独立レビュー](assignment-maintenance-handoff-review.md)を反映してから Human に提示する。
-保守性のための実装修正の要否・方式は将来の着手時に判断する。
+実装修正の要否・方式は将来の着手時に判断する。
+
+草案 `ed2152d` の独立レビューを受け、C5 の `--since-ref` の再現条件、C8 の外側からの `throw()` と
+base iterator の終了方法、C9 の構築変更時に必要なリリース検証を明記した。
+開発 build と関連 14 ファイルの 212 テストが通過。別途、例外イベント、mapping の完了通知と計測値、
+plugin の登録数や初期化失敗による構築経路の違いを小規模な例で確認した。保守工数や性能は未測定。
 
 ## Objective and scope
 
@@ -51,7 +55,7 @@ profile / telemetry を評価する。処理の構造に沿った事前の計装
   （`2774a86`）は 2026-12-18 に Human 受入済み。** [診断分析 D3](phase2-diagnosis.md#d3-commit-reads-and-traversal)
   をもとに既存の profile で判断できる範囲を明示し、追加計装の要否・方式は未決定とした。
   独立レビューを反映し、開発 build と関連 67 テストが通過。Git CLI の記録点の差は模擬応答でも確認した。
-- **[C3 の失敗した run の profile](follow-up-failed-run-profiles.md) は `ae70656` まで 2026-12-18 に Human 受入済み。**
+- **[C3　失敗した run の profile](follow-up-failed-run-profiles.md)（`ae70656`）は 2026-12-18 に Human 受入済み。**
   [分析 R5](phase2-review.md#r5-failed-runs)をもとに主処理の完了と計測結果の可用性を区別した。
   独立レビューを反映し、開発 build と関連 257 テストが通過。[実 worker と非対話 CLI での確認](follow-up-failed-run-profiles.md#a-small-reproduction)
   で失敗時の report と表示を照合した。表示や保存の要否・方法は未決定。

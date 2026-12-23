@@ -117,6 +117,8 @@
           "pattern": "packages/internal-contracts/src/telemetry/**",
           "allow": [
             "packages/internal-contracts/src/telemetry/**",
+            "packages/internal-foundation/src/type-utils/index.ts",
+            "packages/internal-foundation/dist/type-utils/index.js",
             "packages/internal-foundation/src/otel-support/index.ts",
             "packages/internal-foundation/dist/otel-support/index.js"
           ]

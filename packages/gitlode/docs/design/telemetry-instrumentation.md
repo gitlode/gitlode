@@ -504,11 +504,11 @@ attribute sets, and buckets are maintained in the [observation catalog](#observa
   relationship or require an explicit parent `Context` argument.
 - Expected fallback leaves span status unset and uses a bounded certification result, fallback
   reason, one fallback event, and a counter.
-- Phase-certified state-machine counters such as closure phases, certification classifications, and
-  yield-source splits are not part of the current metric catalog. They are protected
-  by exact synthetic topology and measurement tests rather than being retained as span attributes or
-  unstructured profile details. Add them later only through an explicitly reviewed experimental
-  catalog slice if operational profiling requires them.
+- The [synthetic phase-certified tests](commit-traversal-internals.md#phase-certified-synthetic-graph-work-efficiency-validation)
+  check membership, topology access, common work counts and termination. They do not establish
+  counts of closure phases, certification classifications or yield sources. The profile omits
+  those internal breakdowns. The [metric catalog](telemetry-catalog/metrics.yaml) explains
+  why adding them would require explicit review of experimental observations.
 - Standalone certified-closure and reachable facades own `gitlode.dag.certified_closure` and
   `gitlode.dag.reachable`. The corresponding core work nested inside a larger traversal contributes
   to the outer measurement instead of emitting a duplicate span and metric set.

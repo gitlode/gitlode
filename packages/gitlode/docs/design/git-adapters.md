@@ -136,7 +136,9 @@ the work behind that duration using the [traversal guide](../profiling.md#traver
 - **Isomorphic Git** uses `gitlode.dag.traversal` inside the walk. Compare graph work with
   commit reads and cache reuse by [purpose](commit-traversal-internals.md#instrumentation-and-tests).
 - **Git CLI** runs `gitlode.git.cli.rev_list` and `gitlode.git.cli.commit_batch` under the walk.
-  Their process lifetimes overlap. Two recording points currently differ from the
+  On normal exhaustion, both spans end together after the stream, pipe and both processes
+  finish. Neither duration isolates the execution time of one process.
+  Two recording points currently differ from the
   [metric catalog](telemetry-catalog/metrics.yaml). The adapter omits commit reads from
   `gitlode.git.object.read` and increments `gitlode.git.commit.yielded` before parsing. A
   missing read count says nothing about how many commits Git supplied. A parse failure can

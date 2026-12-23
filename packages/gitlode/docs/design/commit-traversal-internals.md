@@ -151,8 +151,9 @@ walk deep historical ancestors that will never affect the final output.
 
 `walkDagNodeIdsCertifiedLazy()` is the production default.
 
-When no exclusion boundary is provided, it delegates to `walkDagNodeIdsEagerExclude()` because there
-is no exclude-side reasoning to optimize.
+With no exclusion boundary, the [implementation](../../../internal-foundation/src/dag/traversal.ts)
+reuses `walkDagNodeIdsEagerExcludeCore()` directly. The certified-lazy operation owns the
+observation and completion throughout the walk.
 
 When an exclusion boundary exists, it uses a lazy two-sided view of the DAG:
 

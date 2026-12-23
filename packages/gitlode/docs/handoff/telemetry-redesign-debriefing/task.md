@@ -2,9 +2,15 @@
 
 ## Current state
 
-**A / B / C は個別に Human 受入済み。最終整理（Step 2）の[独立レビュー](assignment-final-review.md)を実施中。**
-2026-12-23 に [後続開発の入口](README.md)と [J1 / J2](follow-up-extension-decisions.md)（`ff1ba35`）も受入済み。
-最終確認では、走査の説明の訂正、計測の差の扱い、引き継ぎの過不足を確認する。
+**最終整理（Step 2）は独立レビュー反映済み。Human による最終差分の確認と debriefing の完了判断待ち。**
+2026-12-23 に [後続開発の入口](README.md)と [J1 / J2](follow-up-extension-decisions.md)（`ff1ba35`）が受け入れられ、
+A / B / C の個別確認が完了した。Step 2 では文書だけを変更した。
+
+- 草案 `6758e51` の独立レビューを受け、[DAG の検証範囲](../../design/telemetry-instrumentation.md#dag-traversal)を明確にした。
+  [Git CLI の模擬応答](follow-up-commit-traversal-cost.md#git-cli-uses-a-different-path)と小規模な DAG で、
+  記録点と終了時の値を照合した。計測の差は未修正。
+- `ff1ba35` で Windows / Volta の事前確認、開発 build と全 86 ファイルのテスト 1,157 件が通過。
+  最終差分、リンク・見出し、書式を確認した。Mermaid の実レンダリングとリリース検証は今回行っていない。
 
 ## Objective and scope
 
@@ -36,7 +42,7 @@ profile / telemetry を評価する。処理の構造に沿った事前の計装
 - **実装済み**　C4（`TimingToken` の Brand と実行時表現）、C6（同期 setup の型制約）、C7（recorder 内の整理）は
   `6b98b8d` で対応し、独立レビューと検証（`6340d52`）を経て受入済み。
 - **別作業への引き継ぎ**　C2 で確認した [Git CLI の read / yield と isomorphic-git の lookup](follow-up-commit-traversal-cost.md#checking-existing-observations)
-  は Human の判断により別の開発作業で扱い、v0.13.0 のリリース判断前に扱いを確認する。修正時期は未定。
+  は別の開発作業に引き継ぐことを Human が決定。v0.13.0 のリリース判断前に扱いを確認する。修正時期は未定。
 - **対象外**　任意の plugin metric のローカル表示、percentile、実行全体の資源計測は具体的な需要が出た時点で再検討する。
   D（他プロジェクトへの OTel 導入知見）は独立した活動として保留。
 
@@ -44,5 +50,4 @@ profile / telemetry を評価する。処理の構造に沿った事前の計装
 
 1. 横断確認で見つけた[追加の確認事項](follow-up-commit-traversal-cost.md#related-recording-questions)は、
    除外集合の構築中断時の件数、DAG 属性の適用条件、Git バージョンの表現。上記の別作業で併せて照合することを提案する。
-   Step 2 ではコード・catalog・テストを変更していない。
-2. 最終差分・検証結果と残る懸念を Human に示し、Task の完了判断を求める。
+2. Human が最終差分と残る懸念を確認し、debriefing の完了を判断する。

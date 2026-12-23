@@ -3,9 +3,11 @@
 ## Telemetry follow-ups
 
 Choose a diagnostic question, a maintenance change or a proposed extension in the
-[telemetry follow-up guide](telemetry-redesign-debriefing/README.md). For a discrepancy in an
-existing Git or DAG observation, start with the
-[recording checks](telemetry-redesign-debriefing/follow-up-commit-traversal-cost.md#checking-existing-observations).
+[telemetry follow-up guide](telemetry-redesign-debriefing/README.md).
+
+Before the v0.13.0 release decision, review how to handle the
+[Git CLI and isomorphic-git recording discrepancies](telemetry-redesign-debriefing/follow-up-commit-traversal-cost.md#checking-existing-observations).
+The timing of any fixes remains open.
 
 The [debriefing review](telemetry-redesign-debriefing/task.md) tracks the remaining decisions.
 This review does not resume the historical migration or its retired measurement campaigns.

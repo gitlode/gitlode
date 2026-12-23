@@ -64,7 +64,9 @@ already supplied the commit. Restoring that span would still miss read time.
 ### Git CLI uses a different path
 
 [Git CLI](../../../../git-adapters/src/git-impl/git-cli-adapter.ts) streams `rev-list` into
-`cat-file --batch`. Their spans cover overlapping process lifetimes. The
+`cat-file --batch`. On normal exhaustion the two [command spans](../../design/git-adapters.md#profiling-and-troubleshooting)
+end together after stream consumption, pipe completion and both process exits. Adding their
+durations counts overlapping time twice. The
 [metric catalog](../../design/telemetry-catalog/metrics.yaml) specifies a read for a validated
 commit batch response before parsing and a yield only after parsing succeeds.
 At the revision examined, `GitCliAdapter.walkCommits` never calls `recordCommitObjectRead`
@@ -74,11 +76,19 @@ The [adapter test](../../../../git-adapters/test/git-impl/git-adapter-metric-own
 consumes one commit and closes the iterator early. It expects one yield, no cache increments,
 and only a blob read from the subsequent file-change operation.
 
-In a separate check with `createGitCliAdapterForTesting`, we simulated one correctly framed
-batch response per walk. We omitted the committer header from the second commit.
-Both walks recorded one yield and no commit read. Only the first delivered a commit.
-The second failed during parsing. Recheck both recording points before comparing adapters.
-A missing commit-read row leaves the amount of work unknown.
+In a development check at `6758e51`, we used
+[`createGitCliAdapterForTesting`](../../../../git-adapters/test/git-impl/git-cli-fault-injection.test.ts)
+to simulate one batch response per walk. We checked which commit counters incremented
+and whether the iterator delivered a commit.
+
+| Simulated input                              | Recorded increments | Expected by the catalog | Iterator result       |
+| -------------------------------------------- | ------------------- | ----------------------- | --------------------- |
+| Valid commit                                 | Yield only          | Read and yield          | One commit            |
+| Complete response, missing committer header  | Yield only          | Read only               | Parse error           |
+| Valid body without the final batch delimiter | None                | None                    | Truncated batch error |
+
+Recheck both recording points before comparing adapters. A missing commit-read row leaves
+the amount of work unknown.
 
 ## Choosing the next investigation
 
@@ -123,16 +133,15 @@ representative workload before recommending permanent instrumentation.
 
 ## Checking existing observations
 
-The two adapter discrepancies below are a separate development task. Review their disposition
-before the v0.13.0 release decision. The timing of any fix remains open. Neither check depends
+The two adapter discrepancies below are a separate development task. Decide how to address
+them before the v0.13.0 release decision. The timing of any fix remains open. Neither check depends
 on adding duration measurements. Reproduce them at the target revision and reconcile the
 recording contracts, owners and tests together. Preserve commit membership, error identity
 and iterator cleanup.
 
-- **Git CLI.** Repeat the [batch response check](#git-cli-uses-a-different-path) with a
-  valid commit, a complete commit response that fails parsing, and a broken batch frame.
-  The [metric catalog](../../design/telemetry-catalog/metrics.yaml) counts the first two as
-  reads and only the first as a yield. Check the counter attributes and keep blob reads separate.
+- **Git CLI.** Repeat the [batch response check](#git-cli-uses-a-different-path) and inspect
+  the counter attributes. Keep commit reads separate from blob reads. Check both full
+  consumption and early iterator closure.
 - **Isomorphic Git.** The catalog places a lookup immediately before the cache query.
   [`readCommit`](../../../../git-adapters/src/git-impl/isomorphic-git-adapter.ts) calls
   `cache.get` first. The [recorder](../../../../git-adapters/src/git-impl/telemetry/git-metric-recorder.ts)

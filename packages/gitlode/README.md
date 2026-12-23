@@ -86,10 +86,11 @@ gitlode [options] <repository-path>
 | `--rotate-lines <n>`       |       | number              |          | —       | Start new file after `n` lines                                                                                                                                                                             |
 | `--rotate-size <bytes>`    |       | string              |          | —       | Start new file after threshold (raw bytes or `K`/`M`/`G` suffix, case-insensitive; range `1M` to `64G`)                                                                                                    |
 | `--quiet`                  | `-q`  | boolean             |          | `false` | Suppress progress, summary, and profile output on stderr. Warnings and errors remain visible.                                                                                                              |
-| `--profile`                |       | boolean             |          | `false` | Print per-stage timing information to stderr after a successful extraction. Suppressed by `--quiet`.                                                                                                       |
+| `--profile`                |       | boolean             |          | `false` | Display a local performance profile on stderr after a successful extraction. Suppressed by `--quiet`.                                                                                                      |
 | `--config <path>`          | `-c`  | string              |          | —       | Path to gitlode configuration file. Provides defaults for refs/range/output/repository/profile, and can declare plugin entries under `extensions`. See the [User Guide](docs/usage.md#configuration-file). |
 
 Progress, summary, and profile output are written to **stderr**; use `--quiet` to suppress them.
+See [profiling](docs/usage.md#profiling) for optional performance diagnostics and how to read them.
 Validation errors exit with code `1`; runtime errors with code `2`. See the
 [User Guide](docs/usage.md#cli-reference) for the full list of mutual exclusion rules.
 

@@ -1,5 +1,14 @@
 # gitlode Handoff Documents
 
+## Telemetry follow-ups
+
+Choose a diagnostic question, a maintenance change or a proposed extension in the
+[telemetry follow-up guide](telemetry-redesign-debriefing/README.md).
+
+Before the v0.13.0 release decision, review how to handle the
+[Git CLI and isomorphic-git recording discrepancies](telemetry-redesign-debriefing/follow-up-commit-traversal-cost.md#checking-existing-observations).
+The timing of any fixes remains open.
+
 ## Current OpenTelemetry task (2026-10-22)
 
 Start with [v0.13.0 convergence](opentelemetry-v013-convergence.md). It supersedes all earlier

@@ -257,12 +257,17 @@ Read phase (`state` and the execution boundary):
 
 Write phase (Extraction produces checkpoints; the execution boundary persists them):
 
-- Run completes output writing first.
-- Build candidate v2 checkpoints from successfully resolved refs.
-- Write new state to temporary file.
-- Rename temp file to target path atomically.
+- After planning, extraction prepares a version-independent candidate checkpoint from successfully
+  resolved ref heads. It remains in memory while records are processed.
+- Extraction returns that candidate only after output writing and sink close succeed.
+- After a successful worker result, main-side execution persists the checkpoint when a state store
+  is configured and the candidate contains refs. The state layer maps it to the v2 storage document.
+- Write the new state to a temporary file, then rename it to the target path atomically.
 
-This prevents state advancement on partial output failures.
+This prevents state advancement on partial output failures. Output files and state replacement are
+not one transaction: partial output can remain after an extraction failure, and state writing can
+fail after output succeeds. See the [execution flow](execution-flow.md) for the
+main/worker responsibilities and the record-consumption loop.
 
 ## Ordering guarantees
 

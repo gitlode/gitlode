@@ -36,32 +36,38 @@ export function createFileChangeFactExpanderMetricRecorder(
   meter: Meter,
   timing: MonotonicTiming = createMonotonicTiming(),
 ): FileChangeFactExpanderMetricRecorder {
-  const dm = getTelemetryMetricMetadata("file_change_expansion_duration"),
-    em = getTelemetryMetricMetadata("file_change_expanded"),
-    sm = getTelemetryMetricMetadata("file_change_expansion_size"),
-    km = getTelemetryMetricMetadata("file_change_diff_skipped");
-  const duration = meter.createHistogram(dm.name, {
-      description: dm.description,
-      unit: dm.unit,
-      advice: { explicitBucketBoundaries: [...dm.explicitBucketBoundaries] },
-    }),
-    expanded = meter.createCounter(em.name, { description: em.description, unit: em.unit }),
-    size = meter.createHistogram(sm.name, {
-      description: sm.description,
-      unit: sm.unit,
-      advice: { explicitBucketBoundaries: [...sm.explicitBucketBoundaries] },
-    }),
-    skipped = meter.createCounter(km.name, { description: km.description, unit: km.unit });
-  const outcomeKey = getTelemetryAttributeMetadata("file_change_expansion_outcome").key,
-    typeKey = getTelemetryAttributeMetadata("git_file_change_type").key,
-    reasonKey = getTelemetryAttributeMetadata("file_change_diff_skip_reason").key;
+  const durationMetadata = getTelemetryMetricMetadata("file_change_expansion_duration");
+  const expandedMetadata = getTelemetryMetricMetadata("file_change_expanded");
+  const sizeMetadata = getTelemetryMetricMetadata("file_change_expansion_size");
+  const skippedMetadata = getTelemetryMetricMetadata("file_change_diff_skipped");
+  const duration = meter.createHistogram(durationMetadata.name, {
+    description: durationMetadata.description,
+    unit: durationMetadata.unit,
+    advice: { explicitBucketBoundaries: [...durationMetadata.explicitBucketBoundaries] },
+  });
+  const expanded = meter.createCounter(expandedMetadata.name, {
+    description: expandedMetadata.description,
+    unit: expandedMetadata.unit,
+  });
+  const size = meter.createHistogram(sizeMetadata.name, {
+    description: sizeMetadata.description,
+    unit: sizeMetadata.unit,
+    advice: { explicitBucketBoundaries: [...sizeMetadata.explicitBucketBoundaries] },
+  });
+  const skipped = meter.createCounter(skippedMetadata.name, {
+    description: skippedMetadata.description,
+    unit: skippedMetadata.unit,
+  });
+  const outcomeKey = getTelemetryAttributeMetadata("file_change_expansion_outcome").key;
+  const typeKey = getTelemetryAttributeMetadata("git_file_change_type").key;
+  const reasonKey = getTelemetryAttributeMetadata("file_change_diff_skip_reason").key;
   return {
     startExpansion: () => timing.start(true),
     completeExpansion(token, completion) {
-      const c = timing.complete(token);
-      if (!c.firstCompletion) return;
-      if (c.durationSeconds !== null)
-        duration.record(c.durationSeconds, { [outcomeKey]: completion.outcome });
+      const timingCompletion = timing.complete(token);
+      if (!timingCompletion.firstCompletion) return;
+      if (timingCompletion.durationSeconds !== null)
+        duration.record(timingCompletion.durationSeconds, { [outcomeKey]: completion.outcome });
       if (
         completion.outcome === "success" &&
         Number.isFinite(completion.size) &&

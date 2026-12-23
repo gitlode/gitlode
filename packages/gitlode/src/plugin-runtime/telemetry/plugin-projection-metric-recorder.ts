@@ -25,24 +25,28 @@ export function createPluginProjectionMetricRecorder(
   meter: Meter,
   timing: MonotonicTiming = createMonotonicTiming(),
 ): PluginProjectionMetricRecorder {
-  const om = getTelemetryMetricMetadata("plugin_projection_operation"),
-    dm = getTelemetryMetricMetadata("plugin_projection_duration"),
-    operations = meter.createCounter(om.name, { description: om.description, unit: om.unit }),
-    duration = meter.createHistogram(dm.name, {
-      description: dm.description,
-      unit: dm.unit,
-      advice: { explicitBucketBoundaries: [...dm.explicitBucketBoundaries] },
-    }),
-    factKey = getTelemetryAttributeMetadata("projection_fact_type").key,
-    outcomeKey = getTelemetryAttributeMetadata("plugin_projection_outcome").key;
+  const operationMetadata = getTelemetryMetricMetadata("plugin_projection_operation");
+  const durationMetadata = getTelemetryMetricMetadata("plugin_projection_duration");
+  const operations = meter.createCounter(operationMetadata.name, {
+    description: operationMetadata.description,
+    unit: operationMetadata.unit,
+  });
+  const duration = meter.createHistogram(durationMetadata.name, {
+    description: durationMetadata.description,
+    unit: durationMetadata.unit,
+    advice: { explicitBucketBoundaries: [...durationMetadata.explicitBucketBoundaries] },
+  });
+  const factKey = getTelemetryAttributeMetadata("projection_fact_type").key;
+  const outcomeKey = getTelemetryAttributeMetadata("plugin_projection_outcome").key;
   return {
     startProjection: () => timing.start(true),
     completeProjection(token, factType, outcome) {
-      const c = timing.complete(token);
-      if (!c.firstCompletion) return;
-      const attrs = { [factKey]: factType, [outcomeKey]: outcome };
-      operations.add(1, attrs);
-      if (c.durationSeconds !== null) duration.record(c.durationSeconds, attrs);
+      const timingCompletion = timing.complete(token);
+      if (!timingCompletion.firstCompletion) return;
+      const attributes = { [factKey]: factType, [outcomeKey]: outcome };
+      operations.add(1, attributes);
+      if (timingCompletion.durationSeconds !== null)
+        duration.record(timingCompletion.durationSeconds, attributes);
     },
   };
 }

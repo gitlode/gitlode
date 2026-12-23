@@ -475,7 +475,8 @@ attribute sets, and buckets are maintained in the [observation catalog](#observa
   format, remote URL resolution, and merge-base computation. Adapter is a bounded attribute.
 - Commit walk is a logical-stream span with adapter, strategy, exclusion, and completion details.
 - Raw commits yielded by an adapter are counted separately from extraction's unique deduplicated
-  commit count.
+  commit count. Check the [Git CLI recording limits](git-adapters.md#profiling-and-troubleshooting)
+  before interpreting yield and object-read counts.
 - Git CLI `rev-list` and commit-batch work are child spans beneath commit walk. Isomorphic Git DAG
   traversal is likewise a child rather than a competing walk span.
 - Materialized object responses, cache lookups, and cache hits are counters with bounded type and
@@ -494,8 +495,10 @@ attribute sets, and buckets are maintained in the [observation catalog](#observa
 - The facade owns the logical traversal span and reports the operation-local measurement once at
   termination. Common metrics cover completion, processed and stale steps, successor expansions by
   role, yielded and fully collected excluded nodes, fallback selection, and candidates removed by
-  fallback. Completed partial work is retained on cancellation and failure; zero work counters are
-  omitted while every started operation records one completion.
+  fallback. The binding retains accumulated work on cancellation and failure and omits zero work
+  counters. Every started operation records one completion. See the
+  [traversal notes](commit-traversal-internals.md#instrumentation-and-tests) for the limits of
+  certification evidence and counts from interrupted exclude collection.
 - Difference traversal uses `gitlode.dag.traversal`; its active parent in normal isomorphic Git
   extraction is `gitlode.git.commit.walk`. The generic DAG API does not encode that Git-specific
   relationship or require an explicit parent `Context` argument.

@@ -21,7 +21,8 @@ cache conditions, and output volume. Compare the number of walk calls as well as
 duration. A run can include several walks. The [profile](../../design/telemetry-runtime.md#retained-measurements)
 groups commit reads by adapter, object type, and purpose. It cannot attribute them to one
 particular walk. Use the [traversal guide](../../profiling.md#traversal-work) to interpret
-the counters across each run.
+the counters across each run. Check the [recording boundaries](#checking-existing-observations)
+before relying on a missing count or a strategy attribute.
 
 | Question                                                        | Evidence to compare                                                                                                                              | What could change the next step                                                                                                                         |
 | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -119,3 +120,44 @@ and [iterator behavior](../../../../internal-foundation/test/otel-support/async-
 where affected. Follow the [verification guide](../../design/telemetry-verification.md) through
 collection and display, disabled execution, and extraction equivalence. Compare overhead on a
 representative workload before recommending permanent instrumentation.
+
+## Checking existing observations
+
+The two adapter discrepancies below are a separate development task. Review their disposition
+before the v0.13.0 release decision. The timing of any fix remains open. Neither check depends
+on adding duration measurements. Reproduce them at the target revision and reconcile the
+recording contracts, owners and tests together. Preserve commit membership, error identity
+and iterator cleanup.
+
+- **Git CLI.** Repeat the [batch response check](#git-cli-uses-a-different-path) with a
+  valid commit, a complete commit response that fails parsing, and a broken batch frame.
+  The [metric catalog](../../design/telemetry-catalog/metrics.yaml) counts the first two as
+  reads and only the first as a yield. Check the counter attributes and keep blob reads separate.
+- **Isomorphic Git.** The catalog places a lookup immediately before the cache query.
+  [`readCommit`](../../../../git-adapters/src/git-impl/isomorphic-git-adapter.ts) calls
+  `cache.get` first. The [recorder](../../../../git-adapters/src/git-impl/telemetry/git-metric-recorder.ts)
+  takes the hit or miss as input. Ordinary counts agree. Trace call order as well as totals.
+
+### Related recording questions
+
+The following findings may warrant investigation alongside the adapter discrepancies.
+
+- **Interrupted exclusion.** The catalog includes partial work in `gitlode.dag.node.excluded`.
+  [Eager collection and certified-lazy fallback](../../../../internal-foundation/src/dag/traversal.ts)
+  pass the size to the observer only after the full set is built. In a development check at
+  `ff1ba35`, we used a disconnected include head and a two-node exclude chain. Both paths
+  recorded two excluded nodes on success. When `getSuccessors` threw for the parent, both
+  retained steps, expansions and error completion but emitted no excluded count.
+  Check the [Git binding](../../../../git-adapters/src/git-impl/telemetry/dag-metric-recorder.ts)
+  with the same graph and a failure during collection.
+- **DAG attributes.** Compare the conditions in the [span catalog](../../design/telemetry-catalog/spans.yaml)
+  with the [binding tests](../../../../git-adapters/test/git-impl/dag-telemetry-binding.test.ts).
+  The catalog associates certification with certified-lazy walks with exclusion and termination
+  reason with phase-certified walks. Even without exclusion, both strategies emitted
+  `certified` and `frontier-exhausted` in the development check. Verify when each attribute
+  should be present before using it to infer which algorithm ran.
+- **Git version.** The [version check](../../../../git-adapters/src/git-impl/git-cli-adapter.ts)
+  extracts the numeric part or uses `unknown`. The [run span](../../../src/execution/execute-run.ts)
+  receives the trimmed command output. Check both against the
+  [attribute policy](../../design/telemetry-catalog/attributes.yaml) and
+  [execution tests](../../../test/execution/execute-run.test.ts) before assuming a common format.

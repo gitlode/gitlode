@@ -7,8 +7,8 @@ The current local profile retains span totals and attribute summaries, but loses
 needed for some of those questions. This handoff describes that improvement opportunity and the
 decisions needed to start future development.
 
-The maintainer accepted this handoff as C1 of the telemetry redesign debriefing. It draws on
-[the diagnostic analysis](phase2-diagnosis.md#d2-span-context) of the v0.13.0 implementation.
+This investigation (C1) draws on the v0.13.0 implementation at
+`90512564d76490088ecc99da7596128df1c45a2c`.
 Whether to change aggregation, which approach to use, and when to ship remain open.
 No new performance measurements establish the frequency or practical cost of this limitation.
 The current contract remains in the [runtime design](../../design/telemetry-runtime.md#span-aggregation).
@@ -28,9 +28,14 @@ Two related questions illustrate the gap:
 | Are commit walks with exclusion, or a particular completion outcome, responsible for the long durations? | Walk spans carry these attributes, but summaries do not connect their values or combinations to duration. Counts for a retained value do not establish that those operations were slow.                                                                                       |
 | Is shared `resolveRef` work expensive during access validation, range resolution, or traversal planning? | These callers use the same operation under different enclosing contexts. The local aggregate for `gitlode.git.resolve_ref` does not retain the caller relationship. Outer spans still help locate broad phases, but do not reconstruct per-use costs of the shared operation. |
 
-These are diagnostic questions supported by code structure, not measured incidents. Existing
-metrics can already distinguish some operations by typed attribute sets, and outer spans provide
-useful alternatives. The limitation does not make the current profile unusable.
+These examples come from the code. Trace `resolveRef` from
+[access validation and range resolution](../../../src/execution/repository-context.ts)
+and [traversal planning](../../../src/extraction/repository-traversal-planner.ts).
+For `gitlode.git.commit.walk`, compare the [recorded attributes](../../design/telemetry-catalog/spans.yaml)
+with the summaries in the [span processor](../../../src/execution/telemetry/local-span-processor.ts).
+The [metric reader](../../../src/execution/telemetry/local-metric-reader.ts) preserves the
+typed attribute set of each admitted point. Check whether existing metrics or outer spans
+already narrow the investigation enough.
 
 The two cases also require different inputs. Attribute-set grouping can preserve selected attributes
 already present on a span. It cannot recover an unrecorded semantic purpose or a parent relationship
@@ -74,9 +79,10 @@ merely because they are available.
 - Keep instrumentation dependent on API contracts, and SDK collection behind the existing runtime
   boundary. The report crossing to presentation remains SDK-independent.
 - Bound retained groups, values, observations, and diagnostic detail as applicable. Review both
-  retained memory and collection overhead; a report-size limit alone is not a total-memory bound.
-  Current numeric limits are documented in [retention limits](../../design/telemetry-runtime.md#retention-limits);
-  changing them requires a reason, not an automatic proportional increase.
+  retained memory and collection overhead. For example, the metric reader applies its point
+  limit after SDK collection. Even plugin metrics omitted from the local report can cost
+  memory in the SDK. Check [retention limits](../../design/telemetry-runtime.md#retention-limits)
+  separately from peak memory when comparing options. Justify any change to those limits.
 - Preserve failure isolation and truthful partial/unavailable reporting. Truncation, rejected
   dimensions, missing required attributes, collection losses, and invalid durations must not silently
   appear as complete data. Distinguish those losses from the valid absence of a conditional attribute.
@@ -111,6 +117,11 @@ scope versions, invalid durations, and overflow. Verify counts and duration cont
 consistent and that repeated presentation does not imply relationships the report never retained.
 For a caller-context design, include two uses of one shared operation and distinguish semantic
 purpose from instrumentation scope or the displayed scope hierarchy.
+
+If validation moves, check [where a loss can be attributed](../../design/telemetry-development.md#example-metric-conversion).
+For example, `convertLocalMetrics` narrows `safeTarget` from an observation to a point as it
+validates identity. Preserve valid siblings and distinguish a rejected value from an iterator
+failure with an unknown number of remaining values.
 
 Exercise the full collector → report → presentation route, plus failure isolation and disabled
 composition where affected. Use the [verification guide](../../design/telemetry-verification.md)

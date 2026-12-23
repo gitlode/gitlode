@@ -18,6 +18,9 @@ For a slow commit walk, use C1 to ask whether walks with exclusions took longer.
 ask how much time went to reading commits. Regrouping spans cannot recover a duration that
 was never measured.
 
+If a Git or DAG count looks wrong, [check the existing observations](follow-up-commit-traversal-cost.md#checking-existing-observations)
+before considering new measurements.
+
 ## Maintain the instrumentation
 
 If a change is hard to reason about, open the relevant section of the maintenance handoff.

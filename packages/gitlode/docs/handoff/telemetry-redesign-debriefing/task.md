@@ -2,13 +2,9 @@
 
 ## Current state
 
-**[継承判断 J1 / J2](follow-up-extension-decisions.md) と[後続開発の入口](README.md)は独立レビュー反映済み。Human の確認待ち。**
-J1 は同一 run での local profile と外部 export の排他が既決。J2 は同じ plugin package 内で用途別の比較が
-必要になった場合の指針。どちらも実装予定は未定。
-
-草案 `4cc1d8c` の独立レビューで、計画書を経ずに調査目的から 5 文書の 8 項目へ進めることを確認した。
-`--quiet` と収集の関係を明確にし、同じ scope の計測値がまとまる例を補った。
-開発 build と関連 10 ファイルの 253 テストが通過。外部送信や用途別の計測は実装・検証の対象外。
+**A / B / C は個別に Human 受入済み。最終整理（Step 2）の[独立レビュー](assignment-final-review.md)を実施中。**
+2026-12-23 に [後続開発の入口](README.md)と [J1 / J2](follow-up-extension-decisions.md)（`ff1ba35`）も受入済み。
+最終確認では、走査の説明の訂正、計測の差の扱い、引き継ぎの過不足を確認する。
 
 ## Objective and scope
 
@@ -25,52 +21,28 @@ profile / telemetry を評価する。処理の構造に沿った事前の計装
 
 ## Decisions and evidence
 
-### 分析の結論
-
-1st 分析の事実整理と、保守性の追加調査を含む 2nd 分析を Human が確認済み。
-主要構造と代表経路の静的確認では、使命との大きなずれや直ちに修正を要する重大な実装誤りは確定しなかった。
-作業量と時間を調べる手掛かりはあるが、条件別の時間の把握、走査費用の内訳、失敗時の利用に制約が残る。
-全経路の監査や新規の性能測定は行っていない。[旧計測記録](../opentelemetry-v013-convergence.md)の対象
-`d6dc7e0` と NEW の同一性は未確認で、NEW の性能を示す証拠には使わない。
-
-### 成果物と受入範囲
-
-- **A / B は domain 図を含めて Human 受入済み。** [使い方](../../usage.md)・[profile の読み方](../../profiling.md)と、
-  [主機能の処理過程](../../design/execution-flow.md)・[telemetry 文書体系](../../design/README.md#telemetry-reading-and-change-routes)を整備した。
-  独立レビュー、代表実装と catalog の照合、リンク・書式の確認を実施。metrics catalog の移行履歴整理時に
-  契約テスト 25 件が通過。Mermaid の実レンダリングは未実施。
-- **軽微な修正 3 件は独立レビューを経て Human 受入済み。**
-  `6b98b8d` で例外的に実装まで行った。C4 は `TimingToken` の Brand 統一と実行時の symbol property 削除、
-  C6 は同期 setup helper で PromiseLike を返す callback を型で拒否する変更、C7 は 3 つの recorder 内の命名・宣言整理。
-  `6340d52` に記録した開発・リリース build、関連 99 テスト、型の許可・拒否ケース、lint、書式、
-  配布物の metadata とインストール後の動作確認は通過。性能改善量は未測定。
-- **C の仕分けと[共同作業順](c-work-plan.md)は合意済み。** [C1 の span 集約](follow-up-span-aggregation.md)は
-  `5e3aea8` まで Human 受入済み（2026-12-17 の再開時に確認）。
-  独立レビュー後に観測名を訂正し、条件付き属性が正当に省略される場合と収集による損失を区別した。
-  受入対象は将来の検討に使う文書で、実装の採否・方式・優先順位・リリース時期は未決定。
-  以降も[着手時に再検討できる handoff](c-work-plan.md#handoff-review)を作る。
-- **一時資料整理（Step 1、`8951a6a`）と [C2 の commit 読み出しと走査](follow-up-commit-traversal-cost.md)
-  （`2774a86`）は 2026-12-18 に Human 受入済み。** [診断分析 D3](phase2-diagnosis.md#d3-commit-reads-and-traversal)
-  をもとに既存の profile で判断できる範囲を明示し、追加計装の要否・方式は未決定とした。
-  独立レビューを反映し、開発 build と関連 67 テストが通過。Git CLI の記録点の差は模擬応答でも確認した。
-- **[C3　失敗した run の profile](follow-up-failed-run-profiles.md)（`ae70656`）は 2026-12-18 に Human 受入済み。**
-  [分析 R5](phase2-review.md#r5-failed-runs)をもとに主処理の完了と計測結果の可用性を区別した。
-  独立レビューを反映し、開発 build と関連 257 テストが通過。[実 worker と非対話 CLI での確認](follow-up-failed-run-profiles.md#a-small-reproduction)
-  で失敗時の report と表示を照合した。表示や保存の要否・方法は未決定。
-- **[保守性の handoff](follow-up-telemetry-maintenance.md)（C5 / C8 / C9、`385bcd5`）は 2026-12-23 に Human 受入済み。**
-  [分析 H2](phase2-addendum-helpers.md#h2-span-lifecycle) と [M1 / M2](phase2-addendum-maintenance.md)
-  をもとに span helper、mapping と `yield`、worker 内の構築を個別に検討できるようにした。実装修正の要否は未決定。
-  独立レビューを反映し、開発 build と関連 212 テストが通過。例外イベント、mapping の完了通知と計測値、
-  plugin の登録数や初期化失敗による構築経路の違いを小規模な例で確認した。保守工数や性能は未測定。
-- **D は保留。** 他プロジェクトへの OTel 導入知見は独立した後続活動として扱う。
+- 分析と追加調査は Human 確認済み。代表経路では作業量や処理時間から調査先を絞れる一方、
+  条件別の時間、走査費用の内訳、失敗時の利用に制約がある。全経路の監査や性能測定は行っていない。
+  [旧計測](../opentelemetry-v013-convergence.md)の対象 `d6dc7e0` と NEW の同一性は未確認。
+- **A / B**　[利用方法](../../usage.md#profiling)、[profile の読み方](../../profiling.md)、
+  [主機能の処理過程](../../design/execution-flow.md)、[telemetry 文書体系](../../design/README.md#telemetry-reading-and-change-routes)
+  は domain 図を含めて受入済み。Step 2 では [Git adapter](../../design/git-adapters.md#profiling-and-troubleshooting) と
+  [走査内部](../../design/commit-traversal-internals.md#instrumentation-and-tests)の旧観測名を訂正し、
+  span と metric、テスト内の集計と実際の profile を区別した。
+- **C**　[診断 3 件](README.md#diagnose-a-run)（C1 / C2 / C3）、[保守性 3 件](README.md#maintain-the-instrumentation)
+  （C5 / C8 / C9）、[継承判断](README.md#check-earlier-decisions)（J1 / J2）を 5 文書に整理した。
+  J1 の排他条件は既決。J2 は条件付き指針。今後の改修の要否・方式・順序・リリース時期は未決定。
+  C1 の根拠と収集処理変更時の注意点を残し、中間分析と管理資料を整理した。
+- **実装済み**　C4（`TimingToken` の Brand と実行時表現）、C6（同期 setup の型制約）、C7（recorder 内の整理）は
+  `6b98b8d` で対応し、独立レビューと検証（`6340d52`）を経て受入済み。
+- **別作業への引き継ぎ**　C2 で確認した [Git CLI の read / yield と isomorphic-git の lookup](follow-up-commit-traversal-cost.md#checking-existing-observations)
+  は Human の判断により別の開発作業で扱い、v0.13.0 のリリース判断前に扱いを確認する。修正時期は未定。
+- **対象外**　任意の plugin metric のローカル表示、percentile、実行全体の資源計測は具体的な需要が出た時点で再検討する。
+  D（他プロジェクトへの OTel 導入知見）は独立した活動として保留。
 
 ## Open items
 
-1. 継承判断と入口の Human 確認後に [C 全体の横断確認](c-work-plan.md#final-review)へ進む。
-2. C2 の照合で判明した [metric catalog](../../design/telemetry-catalog/metrics.yaml) と実装の差は、文書受入と分けて扱いを決める。
-   [Git CLI](follow-up-commit-traversal-cost.md#git-cli-uses-a-different-path) は commit read が加算されず、
-   parse 失敗時にも yield が加算される。[isomorphic-git](../../../../git-adapters/src/git-impl/isomorphic-git-adapter.ts)
-   は lookup を `cache.get` の後に記録する。catalog では照会の直前を指定している。通常の件数に差はない。
-3. 横断確認では [Git adapter の診断例](../../design/git-adapters.md#profiling-and-troubleshooting)と
-   [走査内部の説明](../../design/commit-traversal-internals.md#instrumentation-and-tests)に残る旧観測名も点検する。
-4. [最終整理（Step 2）](c-work-plan.md#final-review)と検証を終え、残る懸念とともに Human に完了判断を求める。
+1. 横断確認で見つけた[追加の確認事項](follow-up-commit-traversal-cost.md#related-recording-questions)は、
+   除外集合の構築中断時の件数、DAG 属性の適用条件、Git バージョンの表現。上記の別作業で併せて照合することを提案する。
+   Step 2 ではコード・catalog・テストを変更していない。
+2. 最終差分・検証結果と残る懸念を Human に示し、Task の完了判断を求める。

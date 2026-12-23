@@ -52,9 +52,9 @@ Correctness state is keyed by `NodeId`; the DAG core does not know the domain no
 
 For Git commits, `IsomorphicGitAdapter` maps `NodeId` to `CommitOid`. It uses an adapter-internal
 `CommitTopologyAdapter` that implements `DagTopologyPort<CommitOid, CommitPathSchedulingHint>`, reads
-commit objects as needed to project parents into successors, and exposes `readCommit(oid)` so the
-adapter can convert DAG-core-yielded OIDs back into `RawCommit` objects. The rest of gitlode still
-receives commit objects from the Git adapter.
+commit objects as needed to project parents into successors, and exposes `readCommit(oid, purpose)`
+so the adapter can convert DAG-core-yielded OIDs back into `RawCommit` objects. The rest of gitlode
+still receives commit objects from the Git adapter.
 
 This keeps strategy code focused on graph traversal. Isomorphic-git commit objects, timezone
 normalization, commit-object caching, and backend error mapping stay inside the adapter boundary.
@@ -115,8 +115,8 @@ factories into the single-frontier options used by eager-exclude and certified-l
 
 The strategy names describe traversal logic:
 
-- `eagerExclude` eagerly builds the full excluded reachable set before include-side traversal.
-- `certifiedLazy` delays full exclude-side traversal and yields only after proving that delayed
+- `eager-exclude` builds the full excluded reachable set before include-side traversal.
+- `certified-lazy` delays full exclude-side traversal and yields only after proving that delayed
   topology expansion cannot affect the result set, or after falling back to full subtraction.
 
 ## Frontier policy
@@ -238,17 +238,24 @@ vocabulary such as commit read. For Git repositories, a successor expansion usua
 adapter to read or reuse a commit object to project parent OIDs, but that object-level cost belongs
 to adapter telemetry.
 
-`dag.traversal` records the strategy-level operation for `reachable(start) - reachable(exclude)`.
-It includes the selected strategy and common counters such as `yielded_nodes`,
-`traversal_steps`, `successor_expansions`, `main_expansions`, `exclude_expansions`, and
-`stale_steps`. Strategy-specific diagnostics include `result=certified|fallback`,
-`fallback_reason`, `excluded_nodes`, and `fallback_removed` where applicable.
+The [Git binding](../../../git-adapters/src/git-impl/telemetry/dag-metric-recorder.ts)
+wraps the difference operation in `gitlode.dag.traversal`. Its span describes the strategy,
+exclusion and completion. Separate [DAG metrics](telemetry-instrumentation.md#dag-traversal)
+record work at operation termination. For example, compare `gitlode.dag.step.processed` and
+`gitlode.dag.successor.expansion` with `gitlode.dag.node.yielded`. Read expansions by
+`gitlode.dag.role` to distinguish main and exclude work. Check `gitlode.dag.fallback` for
+conservative fallback decisions and their reasons.
 
-`dag.reachable` records top-level `reachable(...)` operations. Its `yielded_nodes` counter means
-the number of nodes in that reachable result. When reachable traversal is used internally as an
-exclude-collection phase for `dag.traversal`, it is implemented through the reusable core rather than
-the public facade. In that context, internal reachable yields are not counted as parent
-`yielded_nodes`; the caller records the collection size as `excluded_nodes` instead.
+Use the strategy and exclusion flag to interpret certification. For example, even a walk
+without an exclude start can report `gitlode.dag.certification.result` as `certified`.
+That value alone cannot establish that a path certificate avoided work. Likewise, a
+`frontier-exhausted` termination reason alone cannot identify the phase-certified strategy.
+
+A standalone reachable traversal uses `gitlode.dag.reachable` and counts the nodes it yields.
+A difference traversal that needs a full exclude set calls the reachable core directly.
+Its steps and expansions contribute to the outer operation. Only result nodes count as yields.
+After the set is built, its size contributes to `gitlode.dag.node.excluded`. If collection fails
+partway through, the current implementation can report steps without an excluded-node count.
 
 DAG traversal functions exported as public operations should keep operation-level observation
 semantics. Reusable traversal implementations may accept a context-specific, algorithm-neutral
@@ -258,19 +265,17 @@ instruments, attributes, or status. Whether a helper is technically exported for
 in-repository strategy module is less important than whether it represents a public
 traversal-domain operation.
 
-The adapter-level `git.walk_commits` span records `commits_yielded`, total backend
-`commit_reads`, and read/cache counters split by purpose. `topology_commit_reads` and
-`topology_commit_cache_hits` describe commit-object access while projecting DAG successors.
-`materialize_commit_reads` and `materialize_commit_cache_hits` describe commit-object access while
-turning yielded OIDs into `RawCommit` objects. The cache is intentionally shared by both purposes,
-but the counters stay separate so materialization cache hits do not hide whether caching helped the
-DAG topology walk. Comparing total `commit_reads` with `commits_yielded` shows commit-read overshoot
-for the walk. DAG counters explain which traversal path caused the extra topology work.
+Compare this work with the [isomorphic-git adapter](../../../git-adapters/src/git-impl/isomorphic-git-adapter.ts).
+The `gitlode.git.commit.walk` span surrounds the stream. Compare the separate
+`gitlode.git.commit.yielded` counter with `gitlode.git.object.read` for commits.
+Use `gitlode.git.object.purpose` to separate `topology` (looking up parents) from
+`materialize` (returning a commit). Both use the same per-walk cache. Check lookups and
+hits by purpose before attributing extra graph work to backend reads. The
+[profile aggregates](telemetry-runtime.md#retained-measurements) can combine multiple walks.
 
-The traversal contract tests live under `packages/gitlode/test/dag/` because they primarily verify
-the generic DAG subsystem. Git timestamp-priority policy and synthetic graph-work efficiency tests
-live under `packages/gitlode/test/git-impl/commit-traversal/` because the policy is Git-specific even
-when it uses generic DAG fixtures.
+See the [generic DAG tests](../../../internal-foundation/test/dag/), the Git-specific
+[strategy tests](../../../git-adapters/test/git-impl/commit-traversal/) and the
+[binding tests](../../../git-adapters/test/git-impl/dag-telemetry-binding.test.ts).
 
 The contract suite verifies:
 
@@ -302,9 +307,8 @@ older exclude ancestor.
 - Git timestamp-priority frontier ordering is implemented as an explicit phase-certified prototype
   injection policy. Production certified-lazy ordering still does not inspect timestamps, and Git DAG
   correctness must not depend on timestamp monotonicity.
-- Phase-certified prototype telemetry is now defined in this document for the experimental
-  certified-closure strategy. Future telemetry work should preserve the generic DAG / Git adapter
-  boundary.
+- The experimental strategy uses the [common DAG signals](telemetry-instrumentation.md#dag-traversal).
+  Keep scheduling details behind the generic observation boundary.
 
 ## Phase-certified prototype closure resolution
 
@@ -324,13 +328,11 @@ phase, and nested splits in the same phase reuse that frontier. The frontier rem
 scheduling-only abstraction and does not own visited state, edge state, certification state, or
 branch correctness state.
 
-Root classification still counts as traversal work. The root expansion performs a real
-`DagTopologyPort.getSuccessors()` call and increments `traversal_steps`, `successor_expansions`, and
-`exclude_expansions` once. Split-closure frontier items also increment those expansion counters when
-they expand topology, so expansion counters must continue to match actual topology access. For
-single-successor closure roots, the successor descriptor's domain hint is inherited as the
-closed-boundary hint passed to the next exclude phase; this uses the already-read successor
-descriptor and must not pre-read the boundary node's own metadata.
+Root classification counts as one processed step and one exclude-side successor expansion.
+Each expansion corresponds to a real `DagTopologyPort.getSuccessors()` call, including those
+from split-closure frontier items. For single-successor closure roots, the successor descriptor's
+domain hint is inherited as the closed-boundary hint passed to the next exclude phase. This uses
+the already-read successor descriptor and must not pre-read the boundary node's own metadata.
 
 ## Phase-certified prototype frontier injection
 
@@ -377,37 +379,23 @@ callers explicitly inject the Git-specific policy. The phase-certified strategie
 `reachable(includeStart) - reachable(excludeStart)`. The facade coordinates include work, exclude
 closure phases, frontier lifecycle, result-finality termination, and operation-level telemetry. `packages/internal-foundation/src/dag/certified-closure.ts` owns split/branch/join and closed-boundary state, `packages/internal-foundation/src/dag/phase-certified-difference-state.ts` owns include graph plus certified-exclude integration, and `packages/internal-foundation/src/dag/phase-certified-types.ts` owns shared generic contracts. The prototype is wired only through the internal experiment seam; its instrumentation follows the same operation-level boundary as production DAG traversal so FIFO and timestamp-priority runs can be compared with certified-lazy.
 
-`walkDagNodeIdsPhaseCertifiedDifference()` records one `dag.traversal` span with
-`strategy=phaseCertified`. Internal closure phases do not create child `dag.certified_closure` spans;
-their work is aggregated into the enclosing traversal span. The common counters have the same graph
-meaning as the production strategies:
+The Git binding runs `walkDagNodeIdsPhaseCertifiedDifference()` under one
+`gitlode.dag.traversal` span with `gitlode.dag.strategy` set to `phase-certified`.
+Internal closure phases contribute to the same operation. The
+[common work metrics](telemetry-instrumentation.md#dag-traversal) apply as follows.
 
-- `yielded_nodes`: nodes finally yielded by the difference operation only.
-- `traversal_steps`: dequeued include frontier items, closure root classification steps, and
-  dequeued split-closure frontier items. Exclude coordinator items are phase triggers and are not
-  counted as an additional step separate from the closure root classification they start.
-- `stale_steps`: dequeued work items discarded as stale or duplicate, such as deleted include
-  states, already-expanded include nodes, or closure nodes already traversed by the same branch.
-  Certified hits are meaningful state transitions and are not stale.
-- `successor_expansions`, `main_expansions`, and `exclude_expansions`: calls to the underlying
-  `DagTopologyPort.getSuccessors()`. Closure root classification performs a real topology read and
-  increments `successor_expansions` and `exclude_expansions` once; each split-closure frontier
-  expansion does the same. Include-side local predecessor/successor walks used for certified-hit
-  classification are local graph operations and are intentionally not counted as topology
-  expansions.
+- Count only final difference results as yielded nodes.
+- Count dequeued include items, closure root classifications and dequeued split-closure
+  items as processed steps. An exclude coordinator item triggers a phase. Its root
+  classification already accounts for that step.
+- Count discarded stale or duplicate work as stale steps. A certified hit advances the
+  algorithm even when it needs no new topology read.
+- Count calls to `DagTopologyPort.getSuccessors()` by role. Local graph operations during
+  certified-hit classification require no such expansion.
 
-The prototype also records strategy-specific counters on the same `dag.traversal` span:
-
-- closure outcomes: `closure_phases`, `closed_boundary_phases`, `exhausted_phases`,
-  `certified_nodes`, and `terminal_nodes`;
-- certified-hit classification: `certified_hits`, `classification_runs`,
-  `classification_newer_nodes`, `classification_older_nodes`, and
-  `classification_excluded_nodes`;
-- yield source split: `certification_yielded_nodes` and `drain_yielded_nodes`.
-
-For completed phase-certified difference operations, `yielded_nodes` is the sum of
-`certification_yielded_nodes` and `drain_yielded_nodes`, subject to the recorder's normal behavior
-of omitting counters that were never incremented.
+The profile omits internal phase counts, certification classifications and yield-source
+breakdowns. Use the [synthetic fixtures](#phase-certified-synthetic-graph-work-efficiency-validation)
+to investigate scheduling and topology access.
 
 Phase-certified difference termination uses include-result finality, not main-queue emptiness,
 terminal-node discovery, queue role counts, timestamps, or a frontier-policy-specific condition.
@@ -424,20 +412,18 @@ may still intersect an already expanded include node.
 
 After include-result finality, the facade stops the outer difference loop without dequeuing pending
 stale main items or pending exclude items. If an exclude closure resolves the include graph, the
-facade also suppresses scheduling of the next closed-boundary exclude item. The operation sets
-`termination_reason` on the `dag.traversal` span after the loop: `frontier-exhausted` when the
-difference frontier naturally became empty, including reachable-only walks and the case where
-frontier exhaustion and include resolution happen together; otherwise `include-resolved`, meaning
-include finality left unprocessed scheduling work in the frontier. Existing graph-work counters keep
-counting only actual processed work and topology reads; no abandoned-frontier counter is recorded
-because queued item count is not equivalent to avoided topology expansion count.
+facade also suppresses scheduling of the next closed-boundary exclude item. The
+`gitlode.dag.termination.reason` attribute describes the loop exit. An empty frontier gives
+`frontier-exhausted`, even if the include graph also became empty. Otherwise
+`include-resolved` indicates that pending work remained when the result became final.
+The loop can exit before the last results are yielded. Check stream completion separately.
+The number of queued items cannot establish how many expansions were avoided.
 
-`resolveDagCertifiedClosurePhase()` is also a standalone operation. When called directly, it records
-one `dag.certified_closure` span with `result=closed-boundary` or `result=exhausted` after the phase
-finishes. Standalone closure spans record the closure root classification step, any split-branch
-frontier steps, exclude-side successor expansions, `certified_nodes`, and exhausted-phase
-`terminal_nodes`. Difference traversal calls the shared closure core directly to avoid double-spanning
-internal phases.
+When the Git binding invokes `resolveDagCertifiedClosurePhase()` on its own, the
+`gitlode.dag.certified_closure` span records `gitlode.dag.certified_closure.result` on success
+(`closed-boundary` or `exhausted`). Its work metrics include root classification, split-branch
+steps and exclude-side expansions. Difference traversal calls the closure core directly and
+creates no nested closure span.
 
 ### Phase-certified path scheduling hints
 
@@ -492,21 +478,21 @@ merges.
 
 The tests use the same `reachable(includeStart) - reachable(excludeStart)` operation for both
 policies and check membership against an independent reachable-difference oracle with duplicate-yield
-checks. Telemetry counters such as `traversal_steps`, `successor_expansions`, `main_expansions`,
-`exclude_expansions`, `stale_steps`, closure-phase counts, classification counts, and yield-source
-counts make graph work comparable without relying on elapsed time. `yielded_nodes` is treated as an
-output-size counter rather than a standalone efficiency proof. Each policy run also checks that
-`successor_expansions` equals the observed topology-read trace length and that
-`main_expansions + exclude_expansions` equals `successor_expansions`. These are accounting
-invariants, not snapshots of how much work a particular strategy must always perform.
+checks. The [fixture observer](../../../git-adapters/test/git-impl/commit-traversal/timestamp-frontier-policy-efficiency.test.ts)
+uses test-local counters such as `traversal_steps` and `successor_expansions`. It checks that
+the expansion count equals the topology-read trace length and that
+`main_expansions + exclude_expansions` equals `successor_expansions`. These checks protect
+accounting while allowing strategies to change the amount of work. The yielded node count
+describes output size. The [Git binding tests](../../../git-adapters/test/git-impl/dag-telemetry-binding.test.ts)
+check the actual profile instrument names and attributes.
 
 Separate absolute regression fixtures protect the two early-termination contracts that relative
 policy comparisons cannot establish: a single-successor closure root must not read its boundary or
 downstream topology, and a difference walk must not dequeue or expand pending work after include
-result finality. Exact topology traces and `termination_reason` assertions are appropriate in those
-fixtures because avoiding that work is the behavior under test. Correctness-only topology fixtures
-remain membership-focused so legitimate scheduling or graph-work improvements do not require
-unrelated expectation changes.
+result finality. The [phase-certified tests](../../../internal-foundation/test/dag/phase-certified.test.ts)
+check exact topology traces and termination reasons where avoiding that work is the behavior
+under test. Correctness-only topology fixtures remain membership-focused so legitimate
+scheduling or graph-work improvements do not require unrelated expectation changes.
 
 The favorable fixture models a normal Git-like history with an include head, an exclude boundary, a
 mainline path, a topic-side path, an ordinary two-parent merge whose parents are independent, shared
@@ -521,10 +507,9 @@ edge with an intentional timestamp anomaly. That anomaly makes priority follow a
 path first and strictly increases the same graph-work counters, demonstrating that timestamp priority
 remains a heuristic rather than a correctness or performance guarantee.
 
-All three controlled policy fixtures currently terminate with `termination_reason=include-resolved`:
-their include results become final while scheduling work remains pending. This observation protects
-the intended result-finality behavior in these fixtures; it is not a requirement that every
-phase-certified traversal terminate for the same reason.
+All three controlled policy fixtures report `include-resolved` through the termination hook.
+Their include results become final while scheduling work remains pending. Other graphs can
+exhaust the frontier.
 
 These tests do not prove that timestamp priority is beneficial on real repositories and do not
 compare processing time. The internal strategy selection seam can route production commit walking
@@ -541,4 +526,7 @@ operational use. Default production adoption remains a separate design and valid
 
 The selector is the internal environment variable `GITLODE_EXPERIMENTAL_COMMIT_TRAVERSAL`. It is not a CLI option, normal config field, worker input field, or package public API. Only `undefined` selects the default; empty strings, whitespace, case variants, and unknown values are errors for `runtime.gitAdapter: "isomorphic-git"`. The variable is ignored for `runtime.gitAdapter: "git-cli"`, whose commit traversal does not use the internal DAG strategies, so rollback is simply unsetting the variable.
 
-Profiling separates adapter-domain and generic-DAG decisions. `git.walk_commits.strategy` records the full Git mode above, while the nested `dag.traversal.strategy` remains `certifiedLazy` or `phaseCertified`. Existing counters such as `yielded_nodes`, `traversal_steps`, `successor_expansions`, closure/classification counters, and adapter read/cache counters remain the comparison surface; no Git-specific policy name is added to generic DAG telemetry.
+Read `gitlode.git.commit.walk.strategy` on the Git walk for the full selected mode.
+The nested traversal uses `gitlode.dag.strategy` with `certified-lazy` or `phase-certified`.
+Both experimental policies share the latter value. Record the Git mode when comparing
+[graph work and adapter reads](#instrumentation-and-tests) across runs.

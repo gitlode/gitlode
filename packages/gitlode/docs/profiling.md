@@ -209,8 +209,10 @@ measure steps in walking that graph; object cache counters describe reuse of pre
 
 **Evidence to read.** Where the selected implementation provides them, inspect Git object cache
 lookups, cache hits, completed reads, and DAG work counters. Preserve their purpose and other
-attribute distinctions. Commits returned by the Git access implementation and unique commits accepted for extraction
-are counted at different steps and need not have equal counts.
+attribute distinctions. The adapter's yield count and the number of unique commits accepted for
+extraction can differ. Check the [adapter-specific limits](design/git-adapters.md#profiling-and-troubleshooting)
+before comparing counts. In particular, the Git CLI adapter currently omits commit reads from
+the object-read counter.
 
 **Hypotheses.** More cache lookups or DAG work for comparable accepted output can motivate checking
 repeated traversal or differences in the selected history. A change in cache reuse can motivate

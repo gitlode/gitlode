@@ -2,9 +2,13 @@
 
 ## Current state
 
-**現在の共同編集単位は [継承判断 J1 / J2](follow-up-extension-decisions.md) と[後続開発の入口](README.md)。**
-J1 の既決事項と J2 の条件付き指針を区別し、調査目的から 5 文書の該当箇所に進めるようにした。
-[独立レビュー](assignment-follow-up-guide-review.md)を反映してから Human に提示する。
+**[継承判断 J1 / J2](follow-up-extension-decisions.md) と[後続開発の入口](README.md)は独立レビュー反映済み。Human の確認待ち。**
+J1 は同一 run での local profile と外部 export の排他が既決。J2 は同じ plugin package 内で用途別の比較が
+必要になった場合の指針。どちらも実装予定は未定。
+
+草案 `4cc1d8c` の独立レビューで、計画書を経ずに調査目的から 5 文書の 8 項目へ進めることを確認した。
+`--quiet` と収集の関係を明確にし、同じ scope の計測値がまとまる例を補った。
+開発 build と関連 10 ファイルの 253 テストが通過。外部送信や用途別の計測は実装・検証の対象外。
 
 ## Objective and scope
 

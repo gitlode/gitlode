@@ -14,9 +14,9 @@ The investigations are independent. No implementation order or release is implie
 | A commit walk is slow. You need to separate the cost of reads, graph traversal and waiting for the consumer.        | [C2 · Commit reads and traversal time](follow-up-commit-traversal-cost.md) |
 | A run failed and the error leaves a question about work completed before the failure.                               | [C3 · Profiles from failed runs](follow-up-failed-run-profiles.md)         |
 
-For a slow walk, choose C1 if the missing link is between recorded conditions and elapsed time.
-Choose C2 if you need the duration of an operation inside the walk. Regrouping spans cannot
-recover a duration that was never measured.
+For a slow commit walk, use C1 to ask whether walks with exclusions took longer. Use C2 to
+ask how much time went to reading commits. Regrouping spans cannot recover a duration that
+was never measured.
 
 ## Maintain the instrumentation
 

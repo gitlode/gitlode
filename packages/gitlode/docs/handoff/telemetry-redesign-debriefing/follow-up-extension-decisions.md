@@ -11,10 +11,13 @@ exclusive within a run. Supporting both in the same run would require an explici
 that decision.
 
 The [current runtime](../../design/telemetry-runtime.md#local-profile-mode) supports disabled
-and local profiling modes. Local tracing uses complete recording for profiling. The collector
-still applies [aggregation and retention limits](../../design/telemetry-runtime.md#local-collection).
+and local profiling modes. With profiling enabled, [`--quiet`](../../profiling.md#cli-behavior)
+suppresses profile display while local collection continues.
+
+Local tracing uses complete recording for profiling. The collector still applies
+[aggregation and retention limits](../../design/telemetry-runtime.md#local-collection).
 An export-only destination could choose its own sampler without having to satisfy the local
-recording policy. Suppressing CLI output with `--quiet` still allows local collection.
+recording policy.
 
 **If a destination is proposed**, identify what it needs to receive, what is safe to send
 and how a user would select it. Exporter choice, configuration, sampling, shutdown timeouts
@@ -48,8 +51,11 @@ applies when the package name cannot be resolved. It gives no general way to ide
 For example, the [plugin telemetry test](../../../test/execution/plugin-telemetry-owner.test.ts)
 registers one package as `alpha` and `beta`. The output keeps both namespaces. For one commit,
 the two successful callbacks increment the same operation counter with the same attributes.
-The [host metrics](../../design/telemetry-instrumentation.md#plugins) can describe their
-combined cost, but cannot attribute it to either registration.
+The [host projection metrics](../../design/telemetry-instrumentation.md#plugins) also include
+callback duration.
+With the same scope, instrument and attributes, both durations contribute to
+[one histogram point](../../design/telemetry-runtime.md#retained-measurements).
+The profile cannot tell you whether `alpha` or `beta` was slower.
 
 **If attribution would change a decision**, first check whether existing outcomes or
 [comparable runs](../../profiling.md#comparing-runs) with one workload at a time answer the

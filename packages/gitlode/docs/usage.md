@@ -330,6 +330,10 @@ gitlode [options] <repository-path>
 | `--since-ref <ref>`      | string | Exclude commits reachable from this ref. Accepts tag, branch name, or commit object ID (OID). |
 | `--since-date <ISO8601>` | string | Include only commits with committer timestamp after this datetime.                            |
 
+For `--since-date` and the config field `extraction.range.sinceDate`, include a time zone
+such as `Z` or `+09:00`. You can omit seconds. For example, `2024-06-01T09:30+09:00`
+and `2024-06-01T00:30:00Z` set the same cutoff. Fractional seconds are also accepted.
+
 ### State management
 
 | Parameter         | Alias | Type                | Default | Description                                                          |

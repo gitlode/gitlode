@@ -142,6 +142,38 @@ describe("loadConfigFile", () => {
     });
   });
 
+  it.each(["2024-02-29T09:30Z", "2024-01-01T09:30+09:00", "2024-01-01T09:30:15.123Z"])(
+    "preserves extraction.range.sinceDate %s",
+    async (sinceDate) => {
+      const configPath = join(tmpDir, "gitlode.config.json");
+      await writeFile(
+        configPath,
+        JSON.stringify({ version: 1, extraction: { range: { sinceDate } } }),
+      );
+
+      await expect(loadConfigFile(configPath)).resolves.toMatchObject({
+        kind: "success",
+        value: { extraction: { range: { sinceDate } } },
+      });
+    },
+  );
+
+  it.each(["2024-01-01T09:30", "2023-02-29T09:30Z", "2024-01-01T09:30+24:00"])(
+    "rejects invalid extraction.range.sinceDate %s",
+    async (sinceDate) => {
+      const configPath = join(tmpDir, "gitlode.config.json");
+      await writeFile(
+        configPath,
+        JSON.stringify({ version: 1, extraction: { range: { sinceDate } } }),
+      );
+
+      await expect(loadConfigFile(configPath)).resolves.toMatchObject({
+        kind: "failure",
+        diagnostic: { code: "invalid-schema" },
+      });
+    },
+  );
+
   it("rejects extraction.range with both sinceRef and sinceDate", async () => {
     const configPath = join(tmpDir, "gitlode.config.json");
     await writeFile(

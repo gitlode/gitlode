@@ -3,7 +3,6 @@ import { isAbsolute, resolve } from "node:path";
 
 import {
   dirnameOfFilePath,
-  type IsoDateTimeString,
   type AbsoluteDirectoryPath,
   type AbsolutePath,
 } from "@gitlode/internal-foundation/support";
@@ -13,6 +12,7 @@ import {
   byteSizeString,
   ROTATION_SIZE_MAX_BYTES,
   ROTATION_SIZE_MIN_BYTES,
+  sinceDateString,
 } from "./schema-helpers.js";
 import type { ConfigDiagnosticCode, ConfigExtensionsSection, ConfigLoadResult } from "./types.js";
 
@@ -26,7 +26,7 @@ const ConfigRangeSchema = z.union([
     .strict(),
   z
     .object({
-      sinceDate: z.iso.datetime({ offset: true }).transform((value) => value as IsoDateTimeString),
+      sinceDate: sinceDateString(),
     })
     .strict(),
 ]);

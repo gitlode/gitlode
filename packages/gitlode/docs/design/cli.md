@@ -26,7 +26,7 @@ gitlode [options] <repository-path>
 
 ### Help Option Groups
 
-`gitlode --help` uses commander 14 native option grouping. The grouped option sections and
+`gitlode --help` uses Commander's native option grouping. The grouped option sections and
 assignments are:
 
 | Group                              | Options                                                                                         |
@@ -76,6 +76,10 @@ gitlode -r main -r develop ./my-repo
 | `--since-date <ISO8601>` | string | Include only commits with committer timestamp after this datetime.                                                              |
 
 These parameters are only valid in snapshot mode (no `--incremental` flag). They are mutually exclusive with `--incremental`.
+
+`--since-date` accepts an ISO 8601 date and time with a required `Z` or `±HH:MM` offset.
+The time can include hours and minutes alone, seconds, or seconds with a fractional part.
+Validation preserves the original string for the worker to interpret.
 
 ### State Management
 
@@ -466,8 +470,8 @@ Edit-distance heuristics (suggesting the closest known option name) are **not im
 
 - `src/cli/command-definition.ts` owns the module-level Commander `program` and all argument,
   option, help-group, and help-text metadata.
-- `src/cli/option-schema.ts` validates Commander's parsed option shape and reuses the size grammar
-  and rotation limits exported by `config`.
+- `src/cli/option-schema.ts` validates Commander's parsed option shape and reuses the datetime
+  and size grammars and rotation limits exported by `config`.
 - `src/cli/parse-options.ts` invokes Commander and translates Commander/Zod failures and
   help/version exits into bootstrap results.
 - `src/cli/resolve-invocation.ts` loads config, applies CLI/config precedence and conflict rules,

@@ -296,17 +296,26 @@ describe("parseArgs – --max-diff-size validation", () => {
 // ---------------------------------------------------------------------------
 
 describe("parseArgs – --since-date validation", () => {
-  it("rejects invalid ISO 8601 date", async () => {
-    setArgv("--ref", "main", "--since-date", "not-a-date", ".");
-    await expectUserErrorTermination(
-      loadBootstrapInput(),
-      "Invalid date format for --since-date. Expected ISO 8601 (e.g. 2024-01-01T00:00:00Z)",
-    );
-  });
+  it.each(["not-a-date", "2024-01-01T09:30", "2023-02-29T09:30Z", "2024-01-01T09:30+24:00"])(
+    "rejects invalid datetime %s",
+    async (sinceDate) => {
+      setArgv("--ref", "main", "--since-date", sinceDate, ".");
+      await expectUserErrorTermination(
+        loadBootstrapInput(),
+        "Invalid date format for --since-date. Expected ISO 8601 (e.g. 2024-01-01T00:00:00Z)",
+      );
+    },
+  );
 
-  it("accepts a valid ISO 8601 date (validation passes)", async () => {
-    setArgv("--ref", "main", "--since-date", "2024-01-01T00:00:00Z", ".");
-    expectParsed(await loadBootstrapInput());
+  it.each([
+    "2024-02-29T09:30Z",
+    "2024-01-01T09:30+09:00",
+    "2024-01-01T00:00:00Z",
+    "2024-01-01T09:30:15.123-05:00",
+  ])("preserves the supplied datetime %s", async (sinceDate) => {
+    setArgv("--ref", "main", "--since-date", sinceDate, ".");
+    const parsed = expectParsed(await loadBootstrapInput());
+    expect(parsed.range).toEqual({ type: "date", since: sinceDate });
   });
 });
 

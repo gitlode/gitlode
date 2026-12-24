@@ -273,10 +273,18 @@ npm run architecture:check
 npm run schema:check -w gitlode
 ```
 
+When adding a top-level module under `packages/gitlode/src`, include its development output in
+`processIgnoredFiles` in `.rev-dep.config.json`. Run `npm run architecture:check` again after
+`npm run build:release` to verify that leftover bundle chunks do not affect the
+[source dependency checks](../design/domain-design.md#43-enforcement).
+
 Every workspace declares the production and development dependencies used by its source, tests,
 configuration, and scripts. Common dependency versions should remain aligned unless a deliberate,
 documented incompatibility requires otherwise. The four private packages remain pinned to
-`0.0.0`. Syncpack checks these repository conventions:
+`0.0.0`. Use a tilde range for `@opentelemetry/api` across all workspaces while the SDK 2.x
+peer requirements exclude API 1.10. A caret range can install incompatible API versions
+alongside each other. Review this exception when upgrading the SDK. Syncpack checks these
+repository conventions:
 
 ```bash
 npm run syncpack:check
@@ -302,8 +310,13 @@ dependency consistency, formatting, lint, architecture, generated schema consist
 tests before building the release and running publint and the installed-package system test. It does
 not establish empirical telemetry acceptance by itself.
 
-The supported release command remains `npm run release`: it runs `validate:release` before
-`changeset:publish` (`changeset publish`). The Changesets Action uses this same callback.
+The release workflow pairs Changesets CLI 3 with `changesets/action@v2`. Its `version-script`
+runs `npm run version-packages` to apply changesets and synchronize the npm lockfile in the
+Version PR. When a breaking plugin API change requires a new peer range, include the intended
+plugin version bumps in a changeset and review the generated peer ranges in the Version PR.
+
+The workflow's `publish-script` runs `npm run release`, which runs `validate:release` before
+`changeset:publish` (`changeset publish`).
 `changeset:publish` itself is the publishing primitive, not a validation command. Do not invoke either
 publishing command as a verification step. Repository review rules and npm Trusted Publishing remain
 the publication authority boundary. Candidate acceptance does not authorize an agent

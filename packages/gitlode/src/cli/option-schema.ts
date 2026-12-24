@@ -1,10 +1,10 @@
-import type { IsoDateTimeString } from "@gitlode/internal-foundation/support";
 import { z } from "zod";
 
 import {
   byteSizeString,
   ROTATION_SIZE_MAX_BYTES,
   ROTATION_SIZE_MIN_BYTES,
+  sinceDateString,
 } from "../config/index.js";
 import { MISSING_STATE_OPTION_VALUES } from "./missing-state-option.js";
 
@@ -58,13 +58,9 @@ export const CommandArgsSchema = z.object({
     })
     .optional(),
   sinceRef: z.string().min(1).optional(),
-  sinceDate: z.iso
-    .datetime({
-      offset: true,
-      error: "Invalid date format for --since-date. Expected ISO 8601 (e.g. 2024-01-01T00:00:00Z)",
-    })
-    .transform((value) => value as IsoDateTimeString)
-    .optional(),
+  sinceDate: sinceDateString(
+    "Invalid date format for --since-date. Expected ISO 8601 (e.g. 2024-01-01T00:00:00Z)",
+  ).optional(),
   rotateLines: positiveIntegerString("--rotate-lines must be a positive integer").optional(),
   rotateSize: byteSizeString({
     minBytes: ROTATION_SIZE_MIN_BYTES,

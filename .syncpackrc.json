@@ -8,6 +8,10 @@
   ],
   "semverGroups": [
     {
+      "dependencies": ["@opentelemetry/api"],
+      "range": "~"
+    },
+    {
       "dependencies": [
         "@gitlode/internal-foundation",
         "@gitlode/internal-contracts",

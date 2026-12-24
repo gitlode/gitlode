@@ -62,7 +62,7 @@ Included sections are also strict.
 
 - `refs`: optional, non-empty string array
 - `range`: optional object with exactly one key: `sinceRef` or `sinceDate`
-- `sinceDate` uses the same ISO 8601 validation rule as `--since-date`
+- `sinceDate` uses the same [ISO 8601 validation rule as `--since-date`](cli.md#range-filter-snapshot-mode-only)
 - `range` is snapshot-only (no config-level incremental mode)
 
 ### output
@@ -162,9 +162,9 @@ diagnostic with one of `not-found`, `read-failed`, `invalid-json`, or `invalid-s
 return CLI termination types. The CLI converts a config diagnostic into the existing user-error
 result at the invocation boundary.
 
-The config domain owns the shared byte-size grammar and the 1 MiB–64 GiB rotation-size bounds
-because they are part of the versioned configuration schema. CLI option validation reuses those
-exports so config and CLI values cannot drift.
+The config domain owns the shared datetime and byte-size grammars and the 1 MiB–64 GiB
+rotation-size bounds because they are part of the versioned configuration schema. CLI option
+validation reuses those exports so config and CLI values cannot drift.
 
 ## Out of Scope (v1)
 

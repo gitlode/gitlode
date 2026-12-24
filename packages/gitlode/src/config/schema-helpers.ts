@@ -4,6 +4,10 @@ import { z } from "zod";
 export const ROTATION_SIZE_MIN_BYTES = 1_048_576n; // 1 MiB
 export const ROTATION_SIZE_MAX_BYTES = 68_719_476_736n; // 64 GiB
 
+/**
+ * Creates a Zod schema for `sinceDate`. A successful parse returns the original
+ * string branded as {@link IsoDateTimeString}.
+ */
 export function sinceDateString(error?: string) {
   return z
     .union(

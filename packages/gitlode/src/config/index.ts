@@ -4,4 +4,5 @@ export {
   byteSizeString,
   ROTATION_SIZE_MAX_BYTES,
   ROTATION_SIZE_MIN_BYTES,
+  sinceDateString,
 } from "./schema-helpers.js";

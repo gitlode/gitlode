@@ -67,6 +67,10 @@ Each emitted record will include:
 The exact payload shape follows the upstream `conventional-commits-parser` result. Common fields
 include `type`, `scope`, `subject`, `body`, `footer`, `notes`, `mentions`, and `references`.
 
+For example, `fix: #1 Fixes #2` produces two references. Only the second has the action
+`Fixes`. A label such as `#general` does not count as an issue reference. Parser updates can
+change these results when you re-extract older commits.
+
 ## Configuration
 
 This plugin does not define any plugin-specific configuration.
@@ -86,15 +90,9 @@ You can omit `config` entirely:
 
 ## Compatibility
 
-This package declares:
-
-```json
-"peerDependencies": {
-	"gitlode": "^0.10.0"
-}
-```
-
-If the running gitlode version does not satisfy this range, gitlode emits a warning and continues.
+The supported gitlode range is declared in `peerDependencies.gitlode` in
+[`package.json`](package.json). If the running gitlode version falls outside this range,
+gitlode emits a warning and continues.
 
 ## License
 

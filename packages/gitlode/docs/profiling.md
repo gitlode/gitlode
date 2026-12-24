@@ -1,147 +1,261 @@
 # gitlode Profiling Guide
 
-gitlode's profiling output is a local diagnostic view for troubleshooting slow runs and for
-developing extraction and traversal logic. It is exposed through the public `--profile` flag, but it
-is not intended to be part of normal day-to-day extraction workflows or a stable machine-readable
-contract.
+Profiling shows how much work gitlode performs and how long selected operations take. It is
+primarily useful to developers investigating performance and improving gitlode's code. Some results
+can also help explain the effect of application settings. You do not need profiling to extract
+repository data; if that is your goal, continue with the [usage guide](usage.md).
 
-Use profiling when you need to answer questions such as:
+Add `--profile` to an extraction command to request a local Profile summary. Extraction still
+uses the same Git operations, plugins, and JSONL output. Profiling adds measurement work, so it
+should not be assumed to have no performance cost. The summary covers selected parts of gitlode,
+not all CPU, memory, or storage activity on the system.
 
-- Which phase dominates this run?
-- How much time is spent walking commits?
-- Did file-level extraction spend time in blob reads, diff computation, or output writing?
+## Reading this document
 
-Profiling is deterministic and local. It does not require an external telemetry collector.
+No OpenTelemetry knowledge is required to read this guide. Start with
+[CLI behavior](#cli-behavior), [output structure](#generic-hierarchy), and
+[values and diagnostics](#values-and-diagnostics) to understand the displayed results.
+You can stop there if you only want to read a profile.
 
-## Enabling Profiling
+The [investigation workflow](#investigation-workflow) and [diagnostic examples](#diagnostic-examples)
+then explain how developers connect results to the code. They introduce the relevant processing
+steps as needed. For a specific question, start with [long extraction streams](#long-extraction-streams),
+[file expansion](#file-expansion), or [traversal work](#traversal-work).
 
-Pass `--profile` on the command line:
+For implementation details, the [telemetry concepts](design/telemetry.md) introduce OpenTelemetry,
+the library framework used for measurement, and gitlode's design vocabulary. The
+[instrumentation guide](design/telemetry-instrumentation.md) explains where measurements are taken;
+the [runtime guide](design/telemetry-runtime.md) explains how they are collected and assembled.
+These are optional routes into the developer documentation, not prerequisites for this guide.
 
-```bash
-gitlode --profile -r main ./my-repo
-```
+## CLI behavior
 
-You can also enable it from a configuration file with `runtime.profile: true`. The effective value is
-`CLI --profile OR config runtime.profile`.
+The application summary is printed first. A successful run may then print a Profile block.
+Failed runs do not display a profile. `--quiet` suppresses progress, summary, and profile output.
+If profiling cannot be initialized, extraction continues with a warning and no Profile block.
 
-When profiling is enabled and the run succeeds, gitlode appends the profile block to stderr after
-the normal completion summary. `--quiet` suppresses the profile block together with progress and
-summary output.
+Profiling can also be enabled by `runtime.profile` in a
+[configuration file](usage.md#configuration-file). When neither the flag nor that setting enables
+profiling, gitlode does not collect a profile.
 
-## Output Shape
+## Generic hierarchy
 
-Example:
+The output groups measurements under `Scope` headings. A Scope names the part of gitlode or the
+plugin package that supplied the measurements, optionally including its version. A measurement's
+name appears below it with a `/` prefix. Additional labels, called **attributes**, describe the
+measured work, such as the Git implementation or the purpose of an object read.
+
+The following plain output illustrates formatting. Its values are examples, not benchmark results:
 
 ```text
-Profile
-  span                       :   total  calls     avg     max  details
-  gitlode.run                :  18.40ms      1  18.40ms  18.40ms  git.adapter=isomorphic-git gitlode.granularity=commit gitlode.profile gitlode.result=success commits=120 records=120
-  git.walk_commits           :   8.25ms      1   8.25ms   8.25ms
-  gitlode.projection         :   3.75ms    120   0.03ms   0.20ms
-  gitlode.output.write       :   2.10ms    120   0.02ms   0.10ms
+ Profile
+   Scope: gitlode.git
+     /gitlode.git.commit.walk  : calls=1, total=6.9s, avg=6.9s, max=6.9s, errors=0
+     /gitlode.git.object.cache.lookup  : 670objects
+      /gitlode.git.adapter = isomorphic-git
+      /gitlode.git.object.purpose = materialize
 ```
 
-Each row is an aggregate summary for spans with the same name:
+Here, `gitlode.git` identifies the measurement source. The first row summarizes a timed operation;
+the second counts cache lookups. The indented attributes describe those lookups. Rows with the
+same measurement name can appear more than once when they describe different attribute values.
+Plugins use the same layout as gitlode's own measurements.
 
-| Column    | Meaning                                          |
-| --------- | ------------------------------------------------ |
-| `span`    | Stable span name for the measured operation      |
-| `total`   | Total elapsed duration across all matching spans |
-| `calls`   | Number of observed spans with that name          |
-| `avg`     | Average duration per call                        |
-| `max`     | Slowest observed call                            |
-| `details` | Low-cardinality attributes, counters, and errors |
+The displayed order and indentation do not show execution order or which operation called another.
+The
+[operation mapping](design/telemetry-instrumentation.md#following-a-run-through-its-observations)
+connects measurement names to the code's responsibilities.
 
-Rows are shown in the order their span names first appeared during the run. The output is designed
-for quick comparison between runs, not as a stable machine-readable export format.
+## Values and diagnostics
 
-## Span Names
+The profile displays three forms of measurement:
 
-Useful span names include:
+| Form      | Meaning and displayed values                                                                                                                                                                                            |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Span      | A timed operation, summarized across calls with the same name and Scope. Shows `calls`, `total`, `avg`, `max`, `errors`, and summaries of recorded attributes. The interval can include waiting as well as active work. |
+| Counter   | An accumulated amount, such as output bytes or completed records. Each recorded combination of attributes has its own value.                                                                                            |
+| Histogram | A summary of repeated measurements, such as write durations or input sizes. Shows `samples`, `total`, `avg`, `min`, and `max` when available; individual samples are not listed.                                        |
 
-| Span name                                       | What it measures                                                                   |
-| ----------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `gitlode.run`                                   | Overall extraction request                                                         |
-| `gitlode.planning`                              | Branch-planning work before traversal begins                                       |
-| `gitlode.traversal`                             | Commit traversal and commit-fact materialization                                   |
-| `gitlode.projection`                            | Fact-to-output-record mapping in the active projector                              |
-| `gitlode.output.write` / `gitlode.output.close` | `OutputSink.write()` and `OutputSink.close()`                                      |
-| `git.walk_commits`                              | Adapter-level commit walk operation                                                |
-| `gitlode.file_change_expansion`                 | Extraction-side file-change expansion for one commit                               |
-| `git.file_blob_changes`                         | Adapter blob-fact stream for one commit                                            |
-| `git.blob_read`                                 | Individual blob reads in either Git adapter                                        |
-| `line_diff.compute`                             | Concrete calculation in the default production `LineDiffCalculator` implementation |
-| `git.*` children                                | Additional Git-internal operations such as ref resolution and merge-base           |
+Percentile values such as a 95th percentile are not displayed. Attribute summaries retain limited
+detail rather than a complete list of operations.
+An explicit zero is preserved. An unavailable field is `—`, never a replacement zero.
 
-Span names are intentionally compact and dot-separated. A deeper name usually represents a local
-sub-operation that only exists as part of the parent operation.
+Durations use ns, µs, ms, or s (nanoseconds through seconds); sizes use B, KiB, MiB, or GiB
+(bytes and binary multiples). Displayed values are rounded to at most four significant digits,
+for example `6.9s`, `1KiB`, or `670objects`. Very small or large values may use scientific notation;
+a nonzero value is never rounded to plain zero. Rounding affects the display, not the collected values.
 
-## Details
+If a problem affects profile collection or completion, a notice follows the Profile title.
+Details appear beside the affected group, measurement, or attribute when its location is known.
+A measurement identified as having no usable result remains visible as `unavailable`; unaffected
+results remain visible normally. The number of reported problems is not necessarily the number
+of lost measurements. Known loss amounts, unknown loss amounts, and omitted problem details
+are distinguished.
 
-The `details` column can contain three kinds of diagnostic data:
+Profile problems do not by themselves mean extraction failed. If all measurements are unavailable,
+the profile cannot support a performance diagnosis; check the extraction result separately.
 
-- attributes: low-cardinality decisions or execution modes, such as `git.adapter=isomorphic-git`;
-- counters: accumulated operational counts, such as `records=120` or `skipped_diffs=2`;
-- errors: `errors=<n>` reports how many spans with that name ended with an error.
+The CLI display is intended for people, not as a stable format for scripts to parse.
 
-Boolean attributes are printed as a bare key when `true`, for example `gitlode.profile`. A boolean
-`false` value is printed only when the code intentionally records it as meaningful.
+## Investigation workflow
 
-## Adapter Diagnostics
+Start with a question about a particular run, such as why extraction took longer or why file
+granularity produced much more work. A profile helps choose the next code path to inspect; a large
+number alone does not establish a defect or identify its cause.
 
-The run-level `gitlode.run` span records `git.adapter` so profiling output shows which Git
-implementation was selected. The current default is `isomorphic-git`. When `runtime.gitAdapter` is
-set to `git-cli`, the same run-level span also records `git.cli.version` after validating the Git
-executable with `git --version`.
+1. Establish the workload: repository and selected revisions, extraction granularity, Git and
+   line-diff implementations, plugin configuration, and output settings. These affect both which
+   observations exist and how much work they describe.
+2. Check the available evidence. Read collection notices and local unavailable fields before
+   comparing values. Keep unaffected rows useful, but qualify conclusions involving missing or
+   partial data.
+3. Locate the broad area using `gitlode.run`, setup, `gitlode.planning`, and `gitlode.extract`.
+   These provide starting points, not an additive breakdown of process time.
+4. Compare narrower duration measurements with their sample counts, outcomes, and relevant work
+   or size measurements. Separate more operations from more time per measured operation.
+5. Return to the code responsible for the operation and check where its measurement starts and ends.
+   State a hypothesis, then identify the additional evidence needed to check it before changing code.
 
-`git.walk_commits` is the adapter-level span for commit traversal. For the isomorphic-git adapter, it records `strategy` as the full Git commit traversal mode (`certified-lazy`, `phase-certified-fifo`, or `phase-certified-timestamp`) plus commit-object diagnostics such as `commits_yielded`, total backend `commit_reads`, and
-purpose-specific read/cache counters. `topology_commit_reads` and `topology_commit_cache_hits`
-describe commit access while projecting DAG successors. `materialize_commit_reads` and
-`materialize_commit_cache_hits` describe commit access while turning yielded OIDs into `RawCommit`
-objects. Comparing `commit_reads` with `commits_yielded` is a useful way to spot commit-read
-overshoot during DAG traversal.
+### Available evidence
 
-The generic DAG traversal core records strategy diagnostics on `dag.traversal`. These use graph
-vocabulary rather than Git object vocabulary. Useful details include `strategy`,
-`result=certified|fallback`, `fallback_reason`, `yielded_nodes`, `successor_expansions`,
-`main_expansions`, `exclude_expansions`, `excluded_nodes`, and `fallback_removed`. For the
-experimental `phaseCertified` DAG strategy, normal completion also records `termination_reason`:
-`frontier-exhausted` means the difference frontier naturally emptied (including reachable-only walks
-and ties where include resolution happened as the frontier emptied), while `include-resolved` means
-the include graph became fully resolved with pending scheduling work left unprocessed. Existing
-expansion counters still describe actual `getSuccessors()` calls, not queued work that was skipped
-after result finality. The counters are intended for developer comparison between traversal
-strategies; they are not a stable machine-readable contract.
+An explicit zero, an unavailable field, and an absent row mean different things. For example,
+commit granularity bypasses file expansion and line diff, so their absence is expected. An absent
+duration sample can also reflect unusable timing or collection loss. Diagnostics describe detected
+collection problems; their absence does not prove that every operation supplied a measurement.
 
-Top-level reachable-set walks use `dag.reachable`. In normal commit extraction, reachable walks are
-usually part of a larger `dag.traversal` operation and are summarized there instead.
+A partial report can still support a question about unaffected data. Conversely, a numeric value
+with incomplete coverage does not become a complete total merely because it can be displayed.
+The [measurement availability contract](design/telemetry-runtime.md#measurement-availability)
+explains signal status, field availability, and diagnostic evidence. No Profile block is not a
+zero-work result; check the [CLI behavior](#cli-behavior) first.
 
-For `runtime.gitAdapter: "git-cli"`, commit traversal uses `git.cli.rev_list` and
-`git.cli.cat_file_batch`. File-level extraction additionally records `git.cli.diff_tree` for raw
-change discovery and one `git.cli.file_blob_batch` span for the repository-scoped persistent blob
-session. Its `objects_read` and `blob_bytes` counters describe completed blob responses.
+### Work volume and cost
 
-Long-lived async-iterator and process spans measure wall-clock lifetime, including time suspended
-while downstream consumers work. For example, `git.cli.file_blob_batch` is not exclusive Git CPU
-time, and `git.file_blob_changes` can remain open while its consumer computes a line diff. Do not
-sum nested span totals as if they were disjoint. Use `git.blob_read`, `line_diff.compute`, and
-`git.cli.diff_tree` for the narrower work categories.
+For one duration histogram and one recorded combination of attributes, read total, samples, and average
+together. A larger total with more samples suggests investigating work volume. A larger average
+suggests investigating the cost or mix of measured operations. Neither establishes a cause without
+checking that the workloads and measurement coverage are comparable.
 
-For cross-adapter benchmarks, keep the repository snapshot and extraction request identical and
-compare final counts rather than JSONL line ordering. See
-[`design/git-adapters.md`](design/git-adapters.md) for adapter-specific benchmarking guidance.
+Keep each measurement's denominator. Histogram samples count recorded timings; a separate
+operation or successful-record counter can have a different completion rule and can include work
+whose timing was unavailable. Do not recompute a duration average using an unrelated counter.
+Measurement attributes, such as success/failure outcome or the kind of extracted data, also distinguish populations that should not
+be combined without considering their meaning.
 
-## File-Level Extraction
+Durations can overlap. Stream lifetimes include waits, expansion includes blob and diff work, and
+some blob reads execute concurrently. Adding these totals, or subtracting them to obtain an
+exclusive remainder, does not produce a CPU-time breakdown. The worker summary, `gitlode.run`,
+and externally measured process time also cover different
+[measurement intervals](design/telemetry-instrumentation.md#measurement-boundaries).
 
-In commit-granularity mode, file-expansion spans such as `git.blob_read` and `line_diff.compute` do not
-appear because `getFileBlobChanges()` is never called.
+## Diagnostic examples
 
-In file-level mode (`--per-file`), these spans can help separate Git blob-read cost from diff-stat
-cost. `gitlode.file_change_expansion` records `changes` for processed adapter changes, `diffs` for
-valid calculations after the guards, `skipped_size` for the maximum-size guard, and
-`skipped_binary` for the binary heuristic. The default production calculator records
-`line_diff.compute`; the `LineDiffCalculator` contract does not require alternate or test
-implementations to create that span. Adapter-level `git.file_blob_changes` records yielded A/M/D
-facts and blob bytes. The
-`skipped_diffs` counter on `gitlode.extract` reports how many file-level diffs were emitted with
-`null` additions/deletions due to either binary content or the `--max-diff-size` guardrail.
+These examples show how developers can investigate gitlode's processing steps. They are not
+measured findings about a particular repository.
+
+### Long extraction streams
+
+Extraction passes data through connected streams: traversal supplies repository data, projection
+maps it into output records and applies plugins, and output writes those records. A stream is
+consumed a little at a time as the next step requests data. Its lifetime includes waits between
+requests, not just the time spent producing data.
+
+**Evidence to read.** A long `gitlode.projection` or `gitlode.traversal` describes a consumption
+lifetime. Compare `gitlode.projection.duration` for built-in mapping,
+`gitlode.plugin.projection.duration` for plugin callbacks, and `gitlode.output.write.duration`
+for calls that write output records. At file granularity, also inspect expansion and its blob/diff measurements.
+
+**Hypotheses.** If write durations account for substantial measured work while mapping durations
+remain small, output handling is a candidate for investigation. If a plugin's callback durations
+are prominent, that plugin's work is a candidate. In either case, downstream work can lengthen
+the open streams even when traversal and built-in mapping have not become more expensive.
+
+**Additional checks.** Compare sample counts and outcomes, successful records, output bytes, and
+created files before interpreting a larger write total as slower storage. An output-write call includes
+serialization, opening, and rotation work; it is not a disk-only measurement. Multiple plugin
+registrations sharing the same package name/version Scope do not provide separate timings for
+each configuration. Follow the [pull-driven pipeline](design/execution-flow.md#how-consumption-drives-the-pipeline)
+and the [output recording example](design/telemetry-instrumentation.md#example-writing-one-output-record)
+to locate the responsible code and the work included in its measurement.
+
+### File expansion
+
+At file granularity, gitlode turns each commit's changed files into a batch of data for projection.
+This step, called file expansion, can read file contents from Git objects (blobs) and compare lines
+before passing the completed batch downstream.
+
+**Evidence to read.** Compare `gitlode.file_change.expansion.duration`, expanded-fact counts and
+expansion sizes with `gitlode.git.blob.read.duration` and `gitlode.line_diff.compute.duration`.
+Read the corresponding size and outcome measurements as context. Expansion measures a commit's
+batch before it is yielded; its duration is not a cost charged separately to each output record.
+
+**Hypotheses.** More or larger changes can explain greater expansion work. Larger blob-read or
+diff durations can narrow the investigation to data access or comparison, but the measurements
+alone do not establish whether input size, implementation behavior, or the environment caused it.
+
+**Additional checks.** Check comparable populations and diff-skipping behavior. Size and duration
+histograms are independent aggregates: the largest input cannot be identified as the slowest
+operation from their maxima. Concurrent reads also prevent subtracting blob totals from expansion
+to obtain an exclusive remainder. Follow `FileChangeExpander` in the
+[operation mapping](design/telemetry-instrumentation.md#following-a-run-through-its-observations)
+and the [file-expansion implementation](../src/extraction/file-change-fact-expander.ts) to inspect
+batch construction, guards, and the calls through `GitAdapter` and `LineDiffCalculator`.
+
+### Traversal work
+
+Traversal follows the commit history to select data for extraction. Git history forms a directed
+acyclic graph (DAG): commits refer to their parents without forming cycles. DAG work counters
+measure steps in walking that graph; object cache counters describe reuse of previously read data.
+
+**Evidence to read.** Where the selected implementation provides them, inspect Git object cache
+lookups, cache hits, completed reads, and DAG work counters. Preserve their purpose and other
+attribute distinctions. The adapter's yield count and the number of unique commits accepted for
+extraction can differ. Check the [adapter-specific limits](design/git-adapters.md#profiling-and-troubleshooting)
+before comparing counts. In particular, the Git CLI adapter currently omits commit reads from
+the object-read counter.
+
+**Hypotheses.** More cache lookups or DAG work for comparable accepted output can motivate checking
+repeated traversal or differences in the selected history. A change in cache reuse can motivate
+examining object access. These are work-volume observations, not measurements of time per commit read.
+
+**Additional checks.** Confirm traversal plans, selected ranges, and the meaning of each counter
+before treating extra work as redundant. The current observations do not separately measure commit
+read duration or active traversal time. A long commit-walk stream therefore cannot distinguish
+expensive reads, graph computation, and downstream waiting by itself. Consult the
+[traversal design](design/git-traversal.md) and the
+[metric catalog](design/telemetry-catalog/metrics.yaml) for the relevant algorithm and recording
+boundaries; use additional targeted evidence if the remaining distinction matters to a code change.
+
+## Limits of attribution
+
+The local report retains aggregates rather than individual operations. Span attribute summaries
+and duration totals are accumulated separately. A retained attribute value or frequency cannot
+identify which invocation was slow, and two attribute summaries do not establish which values
+occurred together. For example, a shared `gitlode.git.resolve_ref` aggregate cannot be divided
+into setup and planning costs from its parent relationships, because those relationships are not
+retained in the report.
+
+Counter and histogram results preserve their own combinations of attributes, but separate histograms still do not pair
+individual samples. A profile can narrow an investigation while leaving the final attribution
+unresolved. The [aggregation example](design/telemetry-runtime.md#from-observations-to-a-report)
+explains this boundary.
+
+## Comparing runs
+
+Use repeated, comparable runs to evaluate an improvement. Record the revision, input selection,
+configuration, environment, and collection limitations alongside the result. A change in input,
+output volume, or cache state can alter the observations without showing an implementation regression.
+An instrumented duration also does not quantify profiling overhead by itself.
+
+The [empirical comparison guidance](contributing/build-test-release.md#empirical-comparisons)
+defines the repository's approach to controlled comparisons and the limits of the resulting evidence.
+If the profile leaves a relevant question unanswered, record that uncertainty and
+choose a targeted investigation rather than treating missing data as a performance conclusion.
+
+## Where to read next
+
+Continue with the [telemetry development guide](design/telemetry-development.md) when changing an
+operation or its instrumentation, and the [verification guide](design/telemetry-verification.md)
+when deciding which guarantees to check. The
+[instrumentation inventory](design/telemetry-instrumentation.md#accepted-observation-inventory)
+and observation catalogs provide the detailed ownership and recording contracts behind these examples.

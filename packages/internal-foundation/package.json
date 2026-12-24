@@ -23,9 +23,9 @@
       "types": "./dist/support/index.d.ts",
       "default": "./dist/support/index.js"
     },
-    "./instrumentation": {
-      "types": "./dist/instrumentation/index.d.ts",
-      "default": "./dist/instrumentation/index.js"
+    "./otel-support": {
+      "types": "./dist/otel-support/index.d.ts",
+      "default": "./dist/otel-support/index.js"
     },
     "./dag": {
       "types": "./dist/dag/index.d.ts",
@@ -45,13 +45,16 @@
     "test:watch": "npm run build:dev && vitest",
     "test:coverage": "npm run build:dev && vitest run --coverage"
   },
+  "dependencies": {
+    "@opentelemetry/api": "~1.9.1"
+  },
   "devDependencies": {
-    "@types/node": "^22.13.14",
-    "@vitest/coverage-v8": "^4.1.10",
-    "oxfmt": "^0.62.0",
-    "oxlint": "^1.77.0",
-    "typescript": "^7.0.2",
-    "vitest": "^4.1.10"
+    "@types/node": "^22.20.8",
+    "@vitest/coverage-v8": "^5.1.2",
+    "oxfmt": "^0.84.0",
+    "oxlint": "^1.99.0",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
   },
   "engines": {
     "node": ">=22.0.0"

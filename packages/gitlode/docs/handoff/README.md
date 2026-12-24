@@ -1,10 +1,26 @@
 # gitlode Handoff Documents
 
-This directory contains continuation notes for unfinished work, future implementation sessions, and
-investigations that may be resumed by human developers or coding agents.
+## Telemetry follow-ups
 
-Handoff documents are useful working context, but they are not durable source-of-truth design
-documents.
+Choose a diagnostic question, a maintenance change or a proposed extension in the
+[telemetry follow-up guide](telemetry-redesign-debriefing/README.md).
+
+Before the v0.13.0 release decision, review how to handle the
+[Git CLI and isomorphic-git recording discrepancies](telemetry-redesign-debriefing/follow-up-commit-traversal-cost.md#checking-existing-observations).
+The timing of any fixes remains open.
+
+## Current OpenTelemetry task (2026-10-22)
+
+Start with [v0.13.0 convergence](opentelemetry-v013-convergence.md). It supersedes all earlier
+OpenTelemetry continuation instructions, matrix campaigns and Windows launcher assignments.
+The [current acceptance policy](opentelemetry-v013-convergence.md#release-specific-acceptance-policy) preserves product features and
+uses proportionate three-way timing/output confirmation with human acceptance.
+
+Retired migration plans, experiments and launcher assignments have been removed. Historical failures
+are not relabelled as success; the convergence record retains the limited conclusions relevant to
+acceptance. Do not restore old campaigns as release prerequisites.
+
+The Git CLI adapter plan and deferred test-code typechecking note are separate workstreams.
 
 ## Lifecycle
 

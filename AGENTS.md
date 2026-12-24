@@ -20,6 +20,14 @@ gitlode documentation is organized for three audiences:
 Agent-specific instruction files may provide routing and guardrails, but they must not become
 independent sources of truth for design contracts.
 
+## Multi-session development
+
+For complex development tasks requiring multiple Codex sessions, use the
+`multi-session-development` Skill. If unavailable, report the missing installation.
+Follow [collaboration guidance](packages/gitlode/docs/agents/collaborative-work.md),
+including its human-owned integration and PR approval requirements.
+Resolve base/work branches and the intended integration chain at Task start.
+
 ## Source of truth
 
 Use these documentation homes when changing behavior:
@@ -84,9 +92,17 @@ Read:
 
 Read:
 
-1. `packages/gitlode/docs/profiling.md`
-2. `packages/gitlode/docs/design/architecture.md` when instrumentation boundaries are affected
-3. Relevant notes in `packages/gitlode/docs/handoff/` only when continuing unfinished work
+1. `packages/gitlode/docs/design/telemetry.md` for concepts and the reading path; follow
+   `telemetry-instrumentation.md` for recording contracts and `telemetry-runtime.md` for collection
+   and profile-report contracts in the same directory
+2. `packages/gitlode/docs/design/telemetry-development.md` for change routes and
+   `packages/gitlode/docs/design/telemetry-verification.md` for the corresponding verification
+3. `packages/gitlode/docs/design/architecture.md` and `packages/gitlode/docs/design/domain-design.md`
+   when instrumentation boundaries are affected
+4. `packages/gitlode/docs/contributing/build-test-release.md` for empirical comparison guidance
+5. `packages/gitlode/docs/profiling.md` for user-visible profile-report interpretation
+6. `packages/gitlode/docs/contributing/build-test-release.md` when publish policy is affected
+7. Relevant notes in `packages/gitlode/docs/handoff/` only when continuing unfinished work
 
 ## Guardrails
 

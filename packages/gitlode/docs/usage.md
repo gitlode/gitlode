@@ -330,6 +330,10 @@ gitlode [options] <repository-path>
 | `--since-ref <ref>`      | string | Exclude commits reachable from this ref. Accepts tag, branch name, or commit object ID (OID). |
 | `--since-date <ISO8601>` | string | Include only commits with committer timestamp after this datetime.                            |
 
+For `--since-date` and the config field `extraction.range.sinceDate`, include a time zone
+such as `Z` or `+09:00`. You can omit seconds. For example, `2024-06-01T09:30+09:00`
+and `2024-06-01T00:30:00Z` set the same cutoff. Fractional seconds are also accepted.
+
 ### State management
 
 | Parameter         | Alias | Type                | Default | Description                                                          |
@@ -352,10 +356,10 @@ gitlode [options] <repository-path>
 
 ### Control
 
-| Parameter   | Alias | Type    | Default | Description                                                                                          |
-| ----------- | ----- | ------- | ------- | ---------------------------------------------------------------------------------------------------- |
-| `--quiet`   | `-q`  | boolean | `false` | Suppress progress, summary, and profile output on stderr. Warnings and errors remain visible.        |
-| `--profile` |       | boolean | `false` | Print per-stage timing information to stderr after a successful extraction. Suppressed by `--quiet`. |
+| Parameter   | Alias | Type    | Default | Description                                                                                           |
+| ----------- | ----- | ------- | ------- | ----------------------------------------------------------------------------------------------------- |
+| `--quiet`   | `-q`  | boolean | `false` | Suppress progress, summary, and profile output on stderr. Warnings and errors remain visible.         |
+| `--profile` |       | boolean | `false` | Display a local performance profile on stderr after a successful extraction. Suppressed by `--quiet`. |
 
 ### Configuration File
 
@@ -388,18 +392,20 @@ Conflict rule:
 
 ### Profiling
 
-`--profile` appends a local timing and diagnostic summary to stderr after a successful run:
+Profiling reports work counts and timings to help developers investigate gitlode's performance.
+It is optional and is not needed for normal extraction. Add `--profile` to an extraction command:
 
 ```bash
 gitlode --profile -r main ./my-repo
 ```
 
-This output is intended for troubleshooting unexpectedly slow runs, operational investigation, and
-development work on extraction and traversal logic. It is not needed for normal extraction
-workflows and is suppressed by `--quiet`.
+Profiling can also be enabled by `runtime.profile` in a [configuration file](#configuration-file).
+After a successful run, the profile appears on stderr following the normal summary. Failed runs
+do not display it, and `--quiet` suppresses it. Profiling does not change the extracted JSONL data.
+If profiling cannot initialize, extraction continues with a warning and no profile.
 
-For the output format, span names, and `walk_commits` diagnostic details, see
-[Profiling Guide](profiling.md).
+Use the [profiling guide](profiling.md) to read the results and their limitations. It also leads
+to the developer documentation when you need to investigate or change the measured code.
 
 ### Mutual exclusion rules
 
@@ -610,6 +616,11 @@ export default async function factory(config) {
 }
 ```
 
+Plugins receive OpenTelemetry API tracer and meter values even without profiling. Disabled or
+initialization-degraded telemetry uses no-op instruments; the session root has invalid trace/span
+IDs and cannot supply a correlation identity. Explicit parent contexts and context-manager behavior
+follow the [telemetry contract](design/telemetry-runtime.md#worker-telemetry-session).
+
 For the full plugin contract specification, see [Plugin System Design](design/plugins.md).
 
 ### Installing a plugin package
@@ -619,6 +630,9 @@ Install the plugin as a regular npm dependency in the repository where you run g
 ```bash
 npm install -g @gitlode/plugin-conventional-commits
 ```
+
+See the [Conventional Commits plugin guide](../../plugin-conventional-commits/README.md)
+for the parsed fields and examples of issue references.
 
 Then reference the package name in your config:
 

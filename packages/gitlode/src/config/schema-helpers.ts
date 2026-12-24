@@ -1,8 +1,26 @@
-import { captureGroupOrThrow } from "@gitlode/internal-foundation/support";
+import { captureGroupOrThrow, type IsoDateTimeString } from "@gitlode/internal-foundation/support";
 import { z } from "zod";
 
 export const ROTATION_SIZE_MIN_BYTES = 1_048_576n; // 1 MiB
 export const ROTATION_SIZE_MAX_BYTES = 68_719_476_736n; // 64 GiB
+
+/**
+ * Creates a Zod schema for `sinceDate`. A successful parse returns the original
+ * string branded as {@link IsoDateTimeString}.
+ */
+export function sinceDateString(error?: string) {
+  return z
+    .union(
+      [
+        z.iso.datetime({ offset: true, error }),
+        // Abort the minute-precision fallback on mismatch so the outer range union
+        // preserves the primary datetime error at extraction.range.sinceDate.
+        z.iso.datetime({ offset: true, precision: -1, abort: true }),
+      ],
+      { error },
+    )
+    .transform((value) => value as IsoDateTimeString);
+}
 
 /**
  * Parse a binary size string (e.g. "100K", "1M") to bytes.

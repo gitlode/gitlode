@@ -112,15 +112,9 @@ You can omit `config` entirely:
 
 ## Compatibility
 
-This package declares:
-
-```json
-"peerDependencies": {
-	"gitlode": "^0.10.0"
-}
-```
-
-If the running gitlode version does not satisfy this range, gitlode emits a warning and continues.
+The supported gitlode range is declared in `peerDependencies.gitlode` in
+[`package.json`](package.json). If the running gitlode version falls outside this range,
+gitlode emits a warning and continues.
 
 ## License
 

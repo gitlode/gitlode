@@ -2,20 +2,14 @@
 
 ## Purpose and scope
 
-This document is the canonical software architecture design for gitlode. It describes the logical
-layers, runtime boundaries, dependency direction, execution flow, and durable design trade-offs.
-These concepts should remain valid when source domains move or repository packages are reorganized.
+Start here for the product's purpose, conceptual processing flow, and the responsibilities and
+boundaries that make it work. This document is the canonical architecture overview; it can be read
+without first studying the implementation or telemetry.
 
-The physical implementation structure is documented separately:
-
-- [`domain-design.md`](domain-design.md) defines domain charters, package ownership, allowed
-  dependencies, import boundaries, and their enforcement.
-- [`../contributing/build-test-release.md`](../contributing/build-test-release.md) defines the
-  TypeScript build graph, development workflow, release bundling, and validation commands.
-
-Specialized design documents describe individual capabilities in more detail and are linked from
-the relevant sections below. Agent-specific entrypoints may summarize or route to this document,
-but they must not replace it as the durable architecture source of truth.
+For the actual run sequence, data transformations, pull-driven control, and code reading routes,
+continue to [execution flow](execution-flow.md). Physical package ownership and allowed imports
+belong to [domain design](domain-design.md). Detailed behavior contracts remain in the specialized
+design documents linked below.
 
 ## Product context
 
@@ -72,40 +66,47 @@ Several Git properties directly constrain gitlode's guarantees:
 - **Branch refs are mutable.** Extracted data is a snapshot of reachability at extraction time, and
   later force-pushes can invalidate inferred branch attribution.
 
-Within a single run, gitlode guarantees that every commit reachable from the requested refs and
-within the requested range appears exactly once.
+Within a successful run, extraction processes each selected commit once across requested refs. At file
+granularity, each accepted commit can produce multiple file records. This run-wide deduplication
+does not guarantee global deduplication across separate runs; see [Git traversal](git-traversal.md).
 
-## Architectural principles
+## From repository history to JSONL
 
-### Product policy depends on ports
+A run selects history from a Git repository and turns it into records for downstream analysis.
+Its inputs include the repository path, requested refs, extraction range, output granularity,
+and optional prior checkpoint and plugin configuration. Its primary output is JSONL; when state
+persistence is configured, a successful run can also update the checkpoint for subsequent runs.
 
-Extraction policy depends on contracts for repository access, line-diff calculation, output, and
-extension points. It does not depend on concrete Git backends or other infrastructure mechanics.
-This keeps policy testable and allows implementations to evolve independently.
+The following diagram introduces the **conceptual data flow**. Arrows show how data is transformed,
+not a schedule in which each stage finishes the entire repository before the next stage starts.
 
-### Composition depends inward
+```mermaid
+flowchart TD
+  R["Repository + requested refs + range / prior checkpoint"] --> P["Plan history selection"]
+  P --> C["Traverse and select unique commits"]
+  C --> G{"Output granularity"}
+  G -->|commit| CF["Commit facts"]
+  G -->|file| FF["Expand commits into file-change facts"]
+  CF --> M["Project facts into built-in records"]
+  FF --> M
+  M --> E["Apply configured plugin enrichment"]
+  E --> O["Serialize and write JSONL"]
+```
 
-Concrete implementations are selected and wired at the execution boundary. Lower layers neither
-discover implementations nor depend back on orchestration. Contracts contain stable vocabulary and
-ports; implementations depend on those contracts, never the reverse.
+During successful processing at commit granularity, an accepted commit supplies one fact and one
+record. At file granularity, the same commit supplies zero or more file-change facts, each paired with that commit's information;
+these become file records rather than an additional stream of commit records. Plugins optionally
+add enrichment to the built-in records. The output sink serializes each record as one JSON line
+and rotates files according to the output configuration.
 
-### Facts are separate from interpretation
+The main process resolves the invocation and coordinates durable state and presentation. A worker
+prepares repository access, plans the requested history, and consumes the extraction pipeline.
+Connected stages progress as records are requested; they do not each materialize the whole run.
+After output and worker cleanup succeed, the main process can persist the returned checkpoint.
 
-Repository-native facts and built-in records belong to the extraction model. Optional,
-organization-specific meaning is added through plugins after facts are extracted, rather than
-being embedded in Git adapters or base extraction policy.
-
-### Work is streamed
-
-Commit traversal, fact production, projection, and output are streaming operations. The design
-avoids retaining a repository's complete history in memory and accepts graph traversal order as the
-corresponding trade-off.
-
-### Persistence advances only after success
-
-Checkpoint persistence is outside the extraction policy and occurs only after output completes
-successfully. Versioned storage documents do not cross into the worker or extraction contracts;
-those boundaries carry a version-independent checkpoint model.
+The detailed [execution flow](execution-flow.md) explains the intermediate values, main/worker
+sequence, `AsyncIterable` consumption, buffering, and failure boundaries. The next section describes
+which parts of the system own this work.
 
 ## Logical architecture
 
@@ -129,7 +130,7 @@ flowchart TB
 ```
 
 The diagram shows dependency intent, not source ownership. The normative mapping to domains and
-packages is in [`domain-design.md`](domain-design.md).
+packages is in [domain design](domain-design.md).
 
 ### Application boundary
 
@@ -142,11 +143,13 @@ The application boundary:
 - keeps presentation types out of execution and product policy.
 
 The process entrypoint is the composition point where execution results are explicitly mapped to
-presentation data. Execution and presentation do not depend on one another.
+presentation data. Execution and presentation do not depend on one another. Lower layers report
+structured progress and diagnostics without choosing terminal formatting or exit behavior.
 
 ### Execution and composition
 
-Execution owns one run's lifecycle across the main process and worker boundary. It:
+Execution owns one run's lifecycle across the main process and worker boundary. `executeRun`
+coordinates the main side; `executeWorkerRunRequest` composes and runs the worker side. This layer:
 
 - coordinates state loading, worker dispatch, and successful state replacement;
 - constructs concrete repository, line-diff, extraction, output, and plugin components;
@@ -155,19 +158,24 @@ Execution owns one run's lifecycle across the main process and worker boundary. 
 - translates worker failures into an application-level result.
 
 Execution may know both contracts and concrete implementations because it is the composition
-layer. That exception does not grant product domains the same dependency direction.
+layer. That exception does not grant product domains the same dependency direction. Lower layers
+neither discover implementations nor depend back on orchestration.
+
+Worker isolation keeps repository extraction separate from main-side presentation and state
+coordination, at the cost of explicit serializable messages and result mappings.
 
 ### Product core
 
-The extraction core owns product policy. It:
+The extraction core owns product policy. `ExtractionPipeline` implements the `ExtractionCoordinator`
+contract and coordinates the stages below. Together, these components:
 
-- plans traversal for requested refs and incremental ranges;
-- traverses and deduplicates commits within a run;
-- applies date and exclusion policies without assuming chronological traversal;
-- expands repository file facts and decides when line diff is applicable;
-- projects canonical facts into records;
-- coordinates the output sink lifecycle; and
-- produces a version-independent checkpoint only after successful output completion.
+- plan traversal for requested refs and incremental ranges through `TraversalPlanner`;
+- extract commit facts through `CommitTraversalExtractor` and deduplicate them within a run;
+- apply date and exclusion policies without assuming chronological traversal;
+- expand commits into file-change facts through `FileChangeExpander`, including line-diff eligibility;
+- project canonical facts into records through `FactProjector`;
+- coordinate the `OutputSink` lifecycle; and
+- return an `ExtractionCheckpoint` candidate only after successful output completion.
 
 For date filtering, old commits are skipped but traversal continues because commit graph order is
 not chronological.
@@ -176,15 +184,17 @@ not chronological.
 
 Ports define the vocabulary exchanged across architecture boundaries:
 
-- canonical commit and file-change facts and their projected records;
-- extraction ranges, checkpoints, requests, results, and stage contracts;
-- Git repository access and typed operational failures;
-- line-based diff calculation;
-- output sinks; and
+- `CommitFact` and `FileChangeFact`, and their corresponding output records represented by `ProjectedRecord`;
+- `ExtractionRange`, `ExtractionCheckpoint`, coordinator requests/results, and extraction stage contracts;
+- `GitAdapter` for repository access and `GitAdapterError` for typed operational failures;
+- `LineDiffCalculator` for line-based diff calculation;
+- `OutputSink` for output; and
 - plugin initialization and projection contracts.
 
 Contracts expose no concrete backend selection, plugin-host machinery, storage-document version,
-or presentation policy.
+or presentation policy. Product policy depends on these ports rather than concrete backends. This
+makes extraction independently testable and permits adapter replacement, at the cost of maintaining
+contracts, error translation, and adapters.
 
 ### Infrastructure and adapters
 
@@ -198,128 +208,75 @@ Infrastructure implements ports and owns technology-specific behavior:
 - the plugin host resolves modules, checks compatibility, initializes plugins, and decorates
   projection.
 
-Git adapters yield repository-native file and blob facts. They do not infer rename semantics or
-own line-diff eligibility. The extraction core owns size and binary guards before invoking the
-line-diff port. Detailed Git implementation choices are documented in
-[`git-adapters.md`](git-adapters.md).
+`GitAdapter` implementations yield repository-native file and blob facts. They do not infer rename
+semantics or own line-diff eligibility. The extraction core owns size and binary guards before invoking the
+`LineDiffCalculator` port. Detailed Git implementation choices are documented in
+[Git adapters](git-adapters.md).
 
-## End-to-end runtime flow
+## Design boundaries and trade-offs
 
-1. The application boundary parses arguments, loads configuration, and resolves an invocation.
-2. The process composition root creates presentation collaborators and maps the invocation to an
-   execution request.
-3. Execution loads prior state when configured and dispatches a worker request carrying only
-   version-independent values.
-4. Worker-side execution constructs concrete adapters, the extraction pipeline, output, and plugin
-   runtime.
-5. Plugins are loaded and initialized when configured, and their projector decorates the built-in
-   projector.
-6. For each requested ref, extraction resolves the head and exclusion boundary, traverses commits,
-   deduplicates them, applies filters, expands facts when required, projects records, and streams
-   them to the sink.
-7. The worker returns progress, diagnostics, the extraction result, and profiling data to the main
-   process.
-8. After successful output completion, execution atomically persists the new checkpoint.
-9. The process boundary maps the execution result to presentation data and determines the exit
-   behavior.
+### Streaming and successful state advancement
 
-## Cross-cutting concerns
+Streaming avoids materializing the repository's entire history as records before writing output.
+It does not guarantee constant memory or eliminate buffering inside stages. Graph traversal also
+does not provide chronological output order. See [execution flow](execution-flow.md#how-consumption-drives-the-pipeline)
+for consumption and buffering, and [Git traversal](git-traversal.md) for traversal guarantees.
 
-### Diagnostics, progress, and presentation
+Checkpoint persistence remains outside extraction policy and follows successful output completion.
+Worker and extraction contracts carry an `ExtractionCheckpoint` rather than a versioned storage
+document. Output and state are not one transaction: failures can leave output behind, and retries
+can repeat work. The [state lifecycle](git-traversal.md#state-file-lifecycle) owns the persistence
+rules; [execution flow](execution-flow.md#output-completion-and-checkpoint-safety) explains their
+place in the run.
 
-Diagnostics and progress are presentation-independent values that may cross the worker boundary.
-Lower layers report structured information but do not select terminal UI, formatting, or exit
-behavior. Presentation owns rendering, and the application boundary performs explicit mappings
-between execution and presentation models.
+### Facts and plugin enrichment
 
-### Profiling and instrumentation
+Repository-native facts and built-in records belong to the extraction model. Organization-specific
+meaning attaches through plugins after extraction, rather than entering Git adapters or core
+extraction policy. The plugin host decorates an injected `FactProjector`; it neither duplicates
+base projection nor invokes plugins from Git or output infrastructure. Host-owned initialization
+precedes extraction. This preserves the base output model while allowing optional enrichment;
+see [plugins](plugins.md) for the extension contract.
 
-Instrumentation is run-scoped and follows operation ownership: the component performing an
-operation records its measurement. Execution owns the total run measurement, product stages own
-planning, traversal, projection, and write measurements, and concrete adapters may report their
-internal work without adding instrumentation to stable product ports.
+### Instrumentation boundary
 
-Profiling summaries cross the worker boundary as data. The `--profile` option controls detailed
-measurement and rendering, while `--quiet` suppresses presentation. Operations that do not occur in
-a mode—for example file expansion during commit-granularity extraction—produce no corresponding
-measurement.
+Instrumentation follows operation ownership: execution owns the run, product stages own their
+work, and adapters report implementation work without adding telemetry to stable product ports.
+OpenTelemetry API contracts are used directly; high-frequency work uses metrics rather than a
+span per item. `WorkerTelemetrySession` is the SDK-free session owner for each worker run and selects no-op or enabled collection.
 
-### Plugin extension boundary
-
-Plugins attach at projection, after canonical facts have been extracted. The plugin host decorates
-an injected base projector; it does not duplicate base projection or invoke plugins from Git or
-output infrastructure. Initialization is a host responsibility and precedes extraction.
-
-This placement preserves the base output model while allowing optional enrichment. The public
-contract, compatibility behavior, and examples are documented in [`plugins.md`](plugins.md).
+SDK composition and collection stay behind the guarded enabled path. Product entrypoints must not
+eagerly load them through barrels or shared chunks. The worker transports an SDK-independent report,
+and presentation owns labels and formatting. Profiling observes the normal extraction path.
+See [telemetry design](telemetry.md) for the canonical lifecycle, dependency, collection, and report
+contracts, including the current local-only destination and its limits.
 
 ### Public and repository-internal boundaries
 
-Logical architecture does not require repository domains to be independently published. Private
-workspace packages enforce source ownership during development, while the public release presents
-one `gitlode` runtime and its plugin API. The exact package topology belongs to
-[`domain-design.md`](domain-design.md); build and bundling mechanics belong to
-[`../contributing/build-test-release.md`](../contributing/build-test-release.md).
+Logical domains need not be separately published. Private workspace packages enforce ownership
+while the public release bundles them into one gitlode runtime and its plugin API. This preserves
+internal boundaries at the cost of distinct development and release build forms. Private packages
+do not promise public compatibility. Package topology belongs to [domain design](domain-design.md);
+build and release mechanics belong to [build/test guidance](../contributing/build-test-release.md).
 
-## Design decisions and trade-offs
+### Extension points
 
-### Adapter boundary over direct library calls
+The existing boundaries allow additional Git and line-diff implementations, output formats,
+plugin enrichment, and presentation changes without moving their policies into extraction.
+Traversal planning and state coordination also provide places to evolve incremental-range and
+cross-run deduplication policies. These are extension opportunities, not guarantees of capabilities
+already implemented.
 
-Depending on ports keeps extraction testable and limits the impact of replacing a Git or line-diff
-implementation. The cost is explicit contract design, error translation, and adapter maintenance.
+## Where to read next
 
-### Streaming traversal and writing
-
-Streaming supports repositories with large histories without loading all commits into memory. The
-trade-off is graph traversal order rather than chronological output order.
-
-### State write after successful output only
-
-Delaying checkpoint replacement prevents partial runs from advancing durable state. Failed runs
-may consequently repeat already completed traversal on retry.
-
-### Session-level deduplication
-
-Deduplicating within one run prevents duplicates when requested refs share history. It does not by
-itself eliminate duplicates across independent runs when reachability changes or new branches are
-introduced.
-
-### Worker isolation
-
-Repository extraction runs behind a worker boundary so the main process retains ownership of
-application lifecycle, presentation, and durable state coordination. This requires explicit,
-serializable protocols and keeps storage-document and UI-specific types out of worker contracts.
-
-### Private implementation packages
-
-Repository packages make ownership and dependency direction enforceable without turning those
-boundaries into public compatibility promises. The public release bundles private implementation
-code, at the cost of maintaining distinct development and release build forms.
-
-## Extensibility
-
-The architecture deliberately leaves the following seams open:
-
-- additional Git and line-diff implementations behind existing ports;
-- additional output formats behind the output-sink boundary;
-- organization-specific record enrichment through plugins;
-- alternative cross-run deduplication and incremental-range policies; and
-- changes to progress or presentation without coupling them to execution policy.
-
-## Non-goals
-
-- Chronological ordering guarantees in output line sequence.
-- Global deduplication across independent runs.
-- Branch metadata embedded into commit objects.
-- Public compatibility guarantees for private repository packages.
-
-## Related design documents
-
-- [`domain-design.md`](domain-design.md) — domains, package topology, imports, and enforcement.
-- [`git-adapters.md`](git-adapters.md) — Git backend selection and implementation boundaries.
-- [`git-traversal.md`](git-traversal.md) — commit DAG traversal design.
-- [`plugins.md`](plugins.md) — plugin contract and runtime behavior.
-- [`cli.md`](cli.md) — CLI behavior and configuration boundary.
-- [`schema.md`](schema.md) — output schema design.
-- [`../contributing/build-test-release.md`](../contributing/build-test-release.md) — development,
-  test, bundle, and release validation workflow.
+| To understand or change                                                    | Continue with                                                                                |
+| -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Actual processing order, intermediate values, pull, buffering, and cleanup | [Execution flow](execution-flow.md)                                                          |
+| Domain ownership, package topology, and allowed dependencies               | [Domain design](domain-design.md)                                                            |
+| History selection, incremental extraction, and checkpoint policy           | [Git traversal](git-traversal.md)                                                            |
+| Concrete Git implementations and internal traversal strategies             | [Git adapters](git-adapters.md), [commit traversal internals](commit-traversal-internals.md) |
+| Output fields and serialization                                            | [Output schema](schema.md)                                                                   |
+| Extension contracts and plugin behavior                                    | [Plugins](plugins.md)                                                                        |
+| Invocation and configuration behavior                                      | [CLI](cli.md), [configuration](configuration.md)                                             |
+| Instrumentation, collection, and report contracts                          | [Telemetry](telemetry.md)                                                                    |
+| Build, test, bundle, and release validation                                | [Build/test guidance](../contributing/build-test-release.md)                                 |

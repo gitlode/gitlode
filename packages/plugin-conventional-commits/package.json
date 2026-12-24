@@ -7,7 +7,7 @@
     "gitlode-plugin",
     "plugin"
   ],
-  "homepage": "https://github.com/gitlode/gitlode#readme",
+  "homepage": "https://gitlode.github.io/",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -34,16 +34,16 @@
     "test:coverage": "npm run build:dev && vitest run --coverage"
   },
   "dependencies": {
-    "conventional-commits-parser": "^7.1.2"
+    "conventional-commits-parser": "^7.1.6"
   },
   "devDependencies": {
-    "@types/node": "^22.13.14",
-    "@vitest/coverage-v8": "^4.1.10",
+    "@types/node": "^22.20.8",
+    "@vitest/coverage-v8": "^5.1.2",
     "gitlode": "^0.12.0",
-    "oxfmt": "^0.62.0",
-    "oxlint": "^1.77.0",
-    "typescript": "^7.0.2",
-    "vitest": "^4.1.10"
+    "oxfmt": "^0.84.0",
+    "oxlint": "^1.99.0",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
   },
   "peerDependencies": {
     "gitlode": "^0.12.0"

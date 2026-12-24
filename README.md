@@ -1,4 +1,10 @@
-# gitlode
+<h1>
+  <a name="gitlode"></a>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/brand/lockup-accent-dark.svg" />
+    <img src="./assets/brand/lockup-accent-light.svg" alt="gitlode" width="260" />
+  </picture>
+</h1>
 
 > Extract Git commit history as JSON Lines — ready for warehouses, dashboards, and metrics pipelines.
 
@@ -71,6 +77,7 @@ This monorepo hosts the gitlode CLI and its official plugins.
 | [`@gitlode/plugin-assay-metrics`](packages/plugin-assay-metrics/)               | [`@gitlode/plugin-assay-metrics`](https://www.npmjs.com/package/@gitlode/plugin-assay-metrics)               | Official plugin for heuristic development activity metrics                |
 | [`@gitlode/plugin-conventional-commits`](packages/plugin-conventional-commits/) | [`@gitlode/plugin-conventional-commits`](https://www.npmjs.com/package/@gitlode/plugin-conventional-commits) | Official plugin for parsing conventional commits into `extensions`        |
 | [`@gitlode/plugin-custom-field`](packages/plugin-custom-field/)                 | [`@gitlode/plugin-custom-field`](https://www.npmjs.com/package/@gitlode/plugin-custom-field)                 | Official plugin for static custom fields in `extensions`                  |
+| [`@gitlode/plugin-file-category`](packages/plugin-file-category/)               | [`@gitlode/plugin-file-category`](https://www.npmjs.com/package/@gitlode/plugin-file-category)               | Official plugin for classifying file changes by repository path           |
 | [`@gitlode/plugin-file-type`](packages/plugin-file-type/)                       | [`@gitlode/plugin-file-type`](https://www.npmjs.com/package/@gitlode/plugin-file-type)                       | Official plugin for inferring file type classification                    |
 | [`@gitlode/plugin-identity-profile`](packages/plugin-identity-profile/)         | [`@gitlode/plugin-identity-profile`](https://www.npmjs.com/package/@gitlode/plugin-identity-profile)         | Official gitlode plugin for identity normalization and profile enrichment |
 
@@ -97,6 +104,7 @@ Additional official plugins will appear here as the plugin ecosystem grows, publ
 │   ├── plugin-assay-metrics/          # official plugin (published as `@gitlode/plugin-assay-metrics`)
 │   ├── plugin-conventional-commits/   # official plugin (published as `@gitlode/plugin-conventional-commits`)
 │   ├── plugin-custom-field/           # official plugin (published as `@gitlode/plugin-custom-field`)
+│   ├── plugin-file-category/          # official plugin (published as `@gitlode/plugin-file-category`)
 |   ├── plugin-file-type/              # official plugin (published as `@gitlode/plugin-file-type`)
 |   └── plugin-identity-profile/       # official plugin (published as `@gitlode/plugin-identity-profile`)
 ├── CONTRIBUTING.md     # Contribution guide for the whole repository

@@ -1,6 +1,6 @@
 import type { Diagnostic } from "@gitlode/internal-contracts/diagnostics";
 import type { ProgressEvent } from "@gitlode/internal-contracts/progress";
-import type { ProfileSummaryEntry } from "@gitlode/internal-foundation/instrumentation";
+import type { ProfileReport } from "@gitlode/internal-contracts/telemetry";
 
 import { writeDiagnosticLines, splitMessageLines } from "./diagnostics.js";
 import {
@@ -11,7 +11,7 @@ import {
   type TerminalSink,
   type UiMode,
 } from "./progress/index.js";
-import { formatProfileLines, formatSummaryLines, type SummaryData } from "./reporting/index.js";
+import { renderProfile, formatSummaryLines, type SummaryData } from "./reporting/index.js";
 
 export interface RunPresenter {
   handleProgressEvent(event: ProgressEvent): void;
@@ -19,7 +19,7 @@ export interface RunPresenter {
   renderUserError(message: string): void;
   renderRuntimeError(error: unknown): void;
   renderSummary(data: SummaryData): void;
-  renderProfile(entries: readonly ProfileSummaryEntry[], skippedDiffs?: number): void;
+  renderProfile(report: ProfileReport): void;
 }
 
 interface CreateRunPresenterOptions {
@@ -85,16 +85,22 @@ export function createRunPresenter(options: CreateRunPresenterOptions): RunPrese
         sink.writeLine(line);
       }
     },
-    renderProfile(entries, skippedDiffs) {
-      const lines = formatProfileLines(entries, skippedDiffs, styling);
-      if (lines.length === 0) {
-        return;
-      }
-      prepareForNonProgressOutput();
-      sink.newline();
-      for (const line of lines) {
-        sink.writeLine(line);
-      }
+    renderProfile(report) {
+      let started = false;
+      renderProfile(
+        {
+          writeLine(line) {
+            if (!started) {
+              prepareForNonProgressOutput();
+              sink.newline();
+              started = true;
+            }
+            sink.writeLine(line);
+          },
+        },
+        report,
+        styling,
+      );
     },
   };
 }

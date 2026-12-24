@@ -8,6 +8,10 @@
   ],
   "semverGroups": [
     {
+      "dependencies": ["@opentelemetry/api"],
+      "range": "~"
+    },
+    {
       "dependencies": [
         "@gitlode/internal-foundation",
         "@gitlode/internal-contracts",
@@ -21,6 +25,14 @@
     }
   ],
   "versionGroups": [
+    {
+      "label": "File category supports two gitlode minor versions",
+      "packages": ["@gitlode/plugin-file-category"],
+      "dependencies": ["gitlode"],
+      "dependencyTypes": ["dev", "peer"],
+      "specifierTypes": ["range-complex"],
+      "isIgnored": true
+    },
     {
       "dependencies": [
         "@gitlode/internal-foundation",

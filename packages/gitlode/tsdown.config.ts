@@ -3,7 +3,13 @@ import { resolve } from "node:path";
 
 import { defineConfig } from "tsdown";
 
+import { verifyReleaseTelemetryBoundary } from "./scripts/tooling/release-telemetry-boundary.ts";
+
 const externalRuntimePackages = [
+  "@opentelemetry/api",
+  "@opentelemetry/context-async-hooks",
+  "@opentelemetry/sdk-metrics",
+  "@opentelemetry/sdk-trace-base",
   "chalk",
   "commander",
   "diff",
@@ -22,9 +28,19 @@ const futurePrivateWorkspacePackages = [
 const activePrivateWorkspacePackages = futurePrivateWorkspacePackages
   .filter(([, directory]) => existsSync(resolve(import.meta.dirname, directory, "package.json")))
   .map(([packageName]) => packageName);
+const privateWorkspacePackageMatcher = (id: string) =>
+  activePrivateWorkspacePackages.some((name) => id === name || id.startsWith(`${name}/`));
 
 export default defineConfig({
   name: "gitlode",
+  ...{
+    pkg: {
+      name: "gitlode",
+      dependencies: Object.fromEntries(
+        activePrivateWorkspacePackages.map((name) => [name, "workspace:*"]),
+      ),
+    },
+  },
   entry: {
     index: "./src/index.ts",
     "plugin-api": "./src/plugin-api.ts",
@@ -48,12 +64,12 @@ export default defineConfig({
   },
   deps: {
     neverBundle: [...externalRuntimePackages],
-    alwaysBundle: activePrivateWorkspacePackages,
+    alwaysBundle: privateWorkspacePackageMatcher,
     onlyBundle: activePrivateWorkspacePackages,
     onlyImport: [...externalRuntimePackages],
     dts: {
       neverBundle: [...externalRuntimePackages],
-      alwaysBundle: activePrivateWorkspacePackages,
+      alwaysBundle: privateWorkspacePackageMatcher,
     },
   },
   dts: {
@@ -62,6 +78,16 @@ export default defineConfig({
     sourcemap: false,
   },
   exports: false,
+  plugins: [
+    {
+      name: "gitlode-telemetry-release-boundary",
+      generateBundle(_options, bundle) {
+        verifyReleaseTelemetryBoundary(
+          Object.values(bundle).filter((item) => item.type === "chunk"),
+        );
+      },
+    },
+  ],
   failOnWarn: true,
   suppressWarnings: [
     "TypeScript 7.0 does not yet have a stable API and is experimental. Some options will be unavailable.",

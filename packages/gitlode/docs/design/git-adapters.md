@@ -83,9 +83,10 @@ Before repository traversal, the runtime validates the executable with:
 git --version
 ```
 
-The detected version is recorded in profiling output as `git.cli.version`. Missing or non-executable
-Git is treated as a user error during adapter construction rather than as an avoidable runtime error
-during traversal.
+After successful validation, the profile can show `gitlode.git.cli.version`. The
+`gitlode.git.cli.version.check` span extracts the numeric version or reports `unknown`.
+The `gitlode.run` span currently receives the trimmed output of `git --version`.
+Missing or non-executable Git is treated as a user error during adapter construction.
 
 ### CLI-backed operations
 
@@ -128,35 +129,30 @@ size, and line-diff processing independently of which adapter produced the blobs
 
 ## Profiling and troubleshooting
 
-The run-level `gitlode.run` span records `git.adapter` for every run. When `git-cli` is selected, the
-same span also records `git.cli.version`.
+Start with `gitlode.git.adapter` on `gitlode.run`. Both adapters use the same logical
+`gitlode.git.commit.walk` span. Its duration includes waits between iterator calls. Compare
+the work behind that duration using the [traversal guide](../profiling.md#traversal-work).
 
-Adapter-specific child spans are intentionally low-cardinality. Current `git-cli` spans include:
+- **Isomorphic Git** uses `gitlode.dag.traversal` inside the walk. Compare graph work with
+  commit reads and cache reuse by [purpose](commit-traversal-internals.md#instrumentation-and-tests).
+- **Git CLI** runs `gitlode.git.cli.rev_list` and `gitlode.git.cli.commit_batch` under the walk.
+  On normal exhaustion, both spans end together after the stream, pipe and both processes
+  finish. Neither duration isolates the execution time of one process.
+  Two recording points currently differ from the
+  [metric catalog](telemetry-catalog/metrics.yaml). The adapter omits commit reads from
+  `gitlode.git.object.read` and increments `gitlode.git.commit.yielded` before parsing. A
+  missing read count says nothing about how many commits Git supplied. A parse failure can
+  leave a counted commit that the caller never received.
 
-- `git.cli.version`
-- `git.cli.resolve_ref`
-- `git.cli.repository_object_format`
-- `git.cli.classify_ref`
-- `git.cli.get_remote_url`
-- `git.cli.rev_list`
-- `git.cli.cat_file_batch`
-- `git.cli.diff_tree`
-- `git.cli.file_blob_batch`
-- `git.cli.merge_base`
+For file-level work, `gitlode.git.cli.diff_tree` covers a command and
+`gitlode.git.cli.file_blob_batch` covers a reusable session that can span many commits.
+Read the [file expansion example](../profiling.md#file-expansion) to compare the duration
+histograms for expansion, blob access and line diff. The batch session's lifetime cannot
+isolate the cost of a blob read.
 
-File-level spans are separated by owner. Git adapters own `git.file_blob_changes` for the blob-fact
-stream and `git.blob_read` for individual reads. Extraction owns
-`gitlode.file_change_expansion` for one commit's expansion, while the default line-diff
-implementation owns `line_diff.compute` for its concrete calculation. The long-lived batch spans
-measure process/session lifetime, not exclusive Git CPU time; use `git.blob_read` to inspect
-individual object-read work.
-
-When comparing adapters, focus on:
-
-- `git.adapter` and `git.cli.version` on `gitlode.run`;
-- `git.walk_commits` for the isomorphic-git adapter;
-- `git.cli.rev_list` and `git.cli.cat_file_batch` for the Git CLI adapter;
-- yielded commit counts and final output record counts.
+See [Git instrumentation](telemetry-instrumentation.md#git-adapters) for ownership and the
+[span](telemetry-catalog/spans.yaml) and [metric](telemetry-catalog/metrics.yaml) catalogs
+for the recording contracts.
 
 ## Benchmarking guidance
 
@@ -165,25 +161,24 @@ Use profiling to compare adapters on the same repository snapshot and extraction
 Recommended comparison shape:
 
 1. Choose a repository with a large historical baseline and a small release delta.
-2. Run the same `--ref` / `--since-ref` extraction once with `runtime.gitAdapter: "isomorphic-git"`
-   and once with `runtime.gitAdapter: "git-cli"`.
-3. Keep output mode, refs, range, state, and plugin configuration identical.
-4. Compare profile rows and final counts, not JSONL line ordering.
+2. Repeat the same `--ref` / `--since-ref` extraction with each adapter.
+3. Keep output mode, refs, range, starting state and plugin configuration identical.
+4. Compare profile rows and final counts. Allow for differences in JSONL line ordering.
+   Follow the [comparison guidance](../profiling.md#comparing-runs) before drawing timing conclusions.
 
 Useful scenarios:
 
 - `v9..v10` style release ranges where `reachable(v9)` is large and the delta is small.
 - Merge-heavy histories where the isomorphic-git certified-lazy walker falls back.
-- Commit-granularity extraction, which isolates traversal and commit metadata cost.
-- File-granularity extraction, comparing change discovery, blob reads, and shared diff cost as
-  separate profile rows.
+- Commit-granularity extraction, which avoids file expansion but still includes projection and writes.
+- File-granularity extraction, comparing change discovery, blob reads, and shared diff cost.
 
 ## Current limitations and future work
 
 - The CLI file-change path currently starts one `diff-tree` process per commit. A planned follow-up
   will investigate reading tree objects through persistent `cat-file --batch` transport and
-  comparing tree structure in TypeScript. Process-management and cancellation guidance is recorded
-  in [`../handoff/git-cli-adapter-plan.md`](../handoff/git-cli-adapter-plan.md).
+  comparing tree structure in TypeScript. Any such implementation must preserve owned-process
+  cleanup, cancellation and the existing adapter result contract.
 - Adapter selection is config-only. A CLI override remains out of scope unless future user workflows
   justify it.
 - gitlode still gates repository object formats through the supported object-format profile; this

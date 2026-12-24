@@ -10,6 +10,7 @@
     { "path": "./packages/plugin-assay-metrics" },
     { "path": "./packages/plugin-conventional-commits" },
     { "path": "./packages/plugin-custom-field" },
+    { "path": "./packages/plugin-file-category" },
     { "path": "./packages/plugin-file-type" },
     { "path": "./packages/plugin-identity-profile" }
   ]

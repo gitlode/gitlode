@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.13.0
+
+### Minor Changes
+
+- 7f3122c: [Changed] Replaced `runtime.instrumentation` in the plugin API with OpenTelemetry's `runtime.tracer` and `runtime.meter`. Both are always available and use no-op behavior when profiling is disabled. Plugins using the previous instrumentation API must migrate, and `gitlode/plugin-api` no longer exports the `Instrumentation` or `InstrumentationSpan` types.
+- 7f3122c: [Changed] Redesigned `--profile` around OpenTelemetry, grouping spans, counters, and histograms by instrumentation scope to help distinguish work volume from time spent per operation. The report now highlights incomplete or unavailable measurements alongside the affected results. Profiling remains local and leaves extraction behavior and JSONL output unchanged.
+
+### Patch Changes
+
+- 60cef11: [Changed] Updated `diff` to 10.0.1 for counting added and deleted lines. Other dependency updates address excessive CPU use in `semver` and memory use in Zod. Both `--since-date` and `extraction.range.sinceDate` continue to accept timestamps without seconds, such as `2024-06-01T09:30+09:00`.
+
 ## 0.12.0
 
 ### Minor Changes

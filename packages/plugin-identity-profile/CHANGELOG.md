@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.5.0
+
+### Minor Changes
+
+- 60cef11: [Changed] Updated the `gitlode` peer dependency to `^0.13.0` for the new plugin API. If you use gitlode 0.12.x, keep the previous plugin release.
+
+### Patch Changes
+
+- Updated dependencies [7f3122c]
+- Updated dependencies [60cef11]
+- Updated dependencies [7f3122c]
+  - gitlode@0.13.0
+
 ## 0.4.0
 
 ### Patch Changes

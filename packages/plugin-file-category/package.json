@@ -1,6 +1,6 @@
 {
   "name": "@gitlode/plugin-file-category",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Official gitlode plugin for classifying file changes by repository path",
   "keywords": [
     "gitlode",
@@ -38,14 +38,14 @@
     "@opentelemetry/api": "~1.9.1",
     "@types/node": "^22.20.8",
     "@vitest/coverage-v8": "^5.1.2",
-    "gitlode": "^0.12.0 || ^0.13.0",
+    "gitlode": "^0.13.0",
     "oxfmt": "^0.84.0",
     "oxlint": "^1.99.0",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"
   },
   "peerDependencies": {
-    "gitlode": "^0.12.0 || ^0.13.0"
+    "gitlode": "^0.13.0"
   },
   "engines": {
     "node": ">=22.0.0"

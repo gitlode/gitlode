@@ -276,7 +276,10 @@ npm run schema:check -w gitlode
 Every workspace declares the production and development dependencies used by its source, tests,
 configuration, and scripts. Common dependency versions should remain aligned unless a deliberate,
 documented incompatibility requires otherwise. The four private packages remain pinned to
-`0.0.0`. Syncpack checks these repository conventions:
+`0.0.0`. Use a tilde range for `@opentelemetry/api` across all workspaces while the SDK 2.x
+peer requirements exclude API 1.10. A caret range can install incompatible API versions
+alongside each other. Review this exception when upgrading the SDK. Syncpack checks these
+repository conventions:
 
 ```bash
 npm run syncpack:check

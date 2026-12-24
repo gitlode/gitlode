@@ -627,6 +627,9 @@ Install the plugin as a regular npm dependency in the repository where you run g
 npm install -g @gitlode/plugin-conventional-commits
 ```
 
+See the [Conventional Commits plugin guide](../../plugin-conventional-commits/README.md)
+for the parsed fields and examples of issue references.
+
 Then reference the package name in your config:
 
 ```json

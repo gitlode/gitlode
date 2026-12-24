@@ -310,8 +310,13 @@ dependency consistency, formatting, lint, architecture, generated schema consist
 tests before building the release and running publint and the installed-package system test. It does
 not establish empirical telemetry acceptance by itself.
 
-The supported release command remains `npm run release`: it runs `validate:release` before
-`changeset:publish` (`changeset publish`). The Changesets Action uses this same callback.
+The release workflow pairs Changesets CLI 3 with `changesets/action@v2`. Its `version-script`
+runs `npm run version-packages` to apply changesets and synchronize the npm lockfile in the
+Version PR. When a breaking plugin API change requires a new peer range, include the intended
+plugin version bumps in a changeset and review the generated peer ranges in the Version PR.
+
+The workflow's `publish-script` runs `npm run release`, which runs `validate:release` before
+`changeset:publish` (`changeset publish`).
 `changeset:publish` itself is the publishing primitive, not a validation command. Do not invoke either
 publishing command as a verification step. Repository review rules and npm Trusted Publishing remain
 the publication authority boundary. Candidate acceptance does not authorize an agent

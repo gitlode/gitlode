@@ -2,8 +2,8 @@
 
 ## Prerequisites
 
-- Node.js ≥ 22.0.0
-- npm
+- Node.js `^22.18.0 || ^24.11.0 || >=26.0.0` for the development toolchain
+- npm ≥ 10.9.0
 
 ## Setup
 

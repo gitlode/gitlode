@@ -169,7 +169,10 @@ describe("loadConfigFile", () => {
 
       await expect(loadConfigFile(configPath)).resolves.toMatchObject({
         kind: "failure",
-        diagnostic: { code: "invalid-schema" },
+        diagnostic: {
+          code: "invalid-schema",
+          message: expect.stringContaining('at "extraction.range.sinceDate": Invalid ISO datetime'),
+        },
       });
     },
   );

@@ -273,6 +273,11 @@ npm run architecture:check
 npm run schema:check -w gitlode
 ```
 
+When adding a top-level module under `packages/gitlode/src`, include its development output in
+`processIgnoredFiles` in `.rev-dep.config.json`. Run `npm run architecture:check` again after
+`npm run build:release` to verify that leftover bundle chunks do not affect the
+[source dependency checks](../design/domain-design.md#43-enforcement).
+
 Every workspace declares the production and development dependencies used by its source, tests,
 configuration, and scripts. Common dependency versions should remain aligned unless a deliberate,
 documented incompatibility requires otherwise. The four private packages remain pinned to

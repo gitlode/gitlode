@@ -775,13 +775,19 @@ dependencies. The check uses Rev-dep to:
 The repository-root `.rev-dep.config.json` is an executable representation of this document, not an
 independent source of architecture decisions. It contains package and domain rules for every
 production workspace. Private package exports expose only built declarations and JavaScript through
-their normal `types` and `default` conditions. The repository-wide rule processes generated
-workspace `dist` files and pairs each built export barrel with its owning source-domain barrel in
-the closed allowlist, so official package specifiers remain subject to the source-domain
-architecture without changing TypeScript or package resolution. The repository-wide rule owns
-domain-boundary enforcement. Package-local rules retain circular, missing-module,
-unresolved-import, and production dev-dependency checks; their orphan and unused-export/module
-checks exclude generated `dist` files while continuing to analyze package source.
+their normal `types` and `default` conditions. Rev-dep processes development build outputs so the
+repository-wide rule can pair each built export barrel with its owning source-domain barrel in
+the closed allowlist. This keeps official package specifiers subject to the source-domain
+architecture without changing TypeScript or package resolution.
+
+The development build and release bundle share `packages/gitlode/dist`. Only top-level files
+emitted by the development build belong in the architecture check alongside the nested modules.
+Release-only chunks can reference each other after bundling even when the source graph is acyclic.
+Rev-dep checks the worker through its source entry and development output.
+
+The repository-wide rule owns domain-boundary enforcement. Package-local rules retain circular,
+missing-module, unresolved-import, and production dev-dependency checks. Their orphan and
+unused-export/module checks exclude generated `dist` files while continuing to analyze package source.
 Workspace-level boundaries let package-owned tests import their own source and test support while
 requiring cross-workspace test imports to use official exports. Plugin source and tests likewise
 reach gitlode only through the official `gitlode/plugin-api` export.

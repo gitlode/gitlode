@@ -859,5 +859,11 @@
       }
     }
   ],
-  "processIgnoredFiles": ["packages/*/dist/**"]
+  "processIgnoredFiles": [
+    "packages/*/dist/*/**",
+    "packages/plugin-*/dist/*",
+    "packages/gitlode/dist/index.*",
+    "packages/gitlode/dist/package-metadata.*",
+    "packages/gitlode/dist/plugin-api.*"
+  ]
 }

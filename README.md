@@ -1,4 +1,10 @@
-# gitlode
+<h1>
+  <a name="gitlode"></a>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/brand/lockup-accent-dark.svg" />
+    <img src="./assets/brand/lockup-accent-light.svg" alt="gitlode" width="260" />
+  </picture>
+</h1>
 
 > Extract Git commit history as JSON Lines — ready for warehouses, dashboards, and metrics pipelines.
 
